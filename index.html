@@ -1,0 +1,3121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RocketSim | Interactive Physics Simulator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(to bottom, #0a0e27 0%, #16213e 50%, #1a1a2e 100%);
+            color: #00ff88;
+            overflow-x: hidden;
+        }
+
+        /* Animated starfield background */
+        .starfield {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 3s infinite;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+
+        /* Header */
+        header {
+            background: rgba(10, 14, 39, 0.9);
+            border-bottom: 2px solid #00ff88;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            backdrop-filter: blur(10px);
+        }
+
+        .logo {
+            font-size: 2rem;
+            font-weight: bold;
+            text-shadow: 0 0 10px #00ff88;
+        }
+
+        nav {
+            display: flex;
+            gap: 2rem;
+        }
+
+        nav button {
+            background: transparent;
+            border: 2px solid #00ff88;
+            color: #00ff88;
+            padding: 0.5rem 1.5rem;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 1rem;
+            transition: all 0.3s;
+            text-transform: uppercase;
+        }
+
+        nav button:hover, nav button.active {
+            background: #00ff88;
+            color: #0a0e27;
+            box-shadow: 0 0 20px #00ff88;
+        }
+
+        /* Main container */
+        .container {
+            padding: 2rem;
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+
+        /* Pages */
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        /* Simulator Page Layout */
+        .simulator-layout {
+            display: grid;
+            grid-template-columns: 300px 1fr 400px;
+            gap: 1rem;
+            height: calc(100vh - 120px);
+        }
+
+        /* Panel styling */
+        .panel {
+            background: rgba(22, 33, 62, 0.8);
+            border: 2px solid #00ff88;
+            border-radius: 10px;
+            padding: 1rem;
+            backdrop-filter: blur(10px);
+            overflow-y: auto;
+        }
+
+        .panel h2 {
+            color: #00ffff;
+            margin-bottom: 1rem;
+            text-align: center;
+            text-transform: uppercase;
+            font-size: 1.2rem;
+            text-shadow: 0 0 10px #00ffff;
+        }
+
+        /* Controls Panel */
+        .controls-section {
+            margin-bottom: 1.5rem;
+        }
+
+        .controls-section h3 {
+            color: #ffaa00;
+            margin-bottom: 0.5rem;
+            font-size: 1rem;
+            border-bottom: 1px solid #00ff88;
+            padding-bottom: 0.3rem;
+        }
+
+        .control-group {
+            margin-bottom: 0.8rem;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 0.85rem;
+            margin-bottom: 0.3rem;
+            color: #aaffcc;
+        }
+
+        .control-group input, .control-group select {
+            width: 100%;
+            padding: 0.4rem;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #00ff88;
+            color: #00ff88;
+            font-family: inherit;
+            border-radius: 3px;
+        }
+
+        .control-group input:focus, .control-group select:focus {
+            outline: none;
+            box-shadow: 0 0 10px #00ff88;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 0.7rem;
+            margin-top: 0.5rem;
+            background: transparent;
+            border: 2px solid #00ff88;
+            color: #00ff88;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: bold;
+            transition: all 0.3s;
+            text-transform: uppercase;
+        }
+
+        .btn:hover {
+            background: #00ff88;
+            color: #0a0e27;
+            box-shadow: 0 0 15px #00ff88;
+        }
+
+        .btn.danger {
+            border-color: #ff4444;
+            color: #ff4444;
+        }
+
+        .btn.danger:hover {
+            background: #ff4444;
+            color: white;
+            box-shadow: 0 0 15px #ff4444;
+        }
+
+        /* Canvas container */
+        .canvas-container {
+            position: relative;
+            background: rgba(0, 0, 0, 0.3);
+            border: 2px solid #00ff88;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        #simulatorCanvas {
+            display: block;
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        /* Telemetry Panel */
+        .telemetry-item {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 0.5rem;
+            margin-bottom: 0.5rem;
+            border-left: 3px solid #00ff88;
+            font-size: 0.9rem;
+        }
+
+        .telemetry-item .label {
+            color: #aaffcc;
+            display: inline-block;
+            width: 120px;
+        }
+
+        .telemetry-item .value {
+            color: #00ffff;
+            font-weight: bold;
+        }
+
+        .graph-container {
+            margin-bottom: 0;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid #00ff88;
+            border-radius: 5px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .graph-canvas {
+            display: block;
+            max-width: 100%;
+            height: auto;
+        }
+
+        .graph-category-btn {
+            flex: 1;
+            padding: 10px 15px;
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            border-radius: 5px;
+            color: #aaffcc;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+
+        .graph-category-btn:hover {
+            background: rgba(0, 255, 136, 0.2);
+            border-color: rgba(0, 255, 136, 0.5);
+        }
+
+        .graph-category-btn.active {
+            background: rgba(0, 255, 136, 0.3);
+            border-color: #00ff88;
+            color: #00ff88;
+            font-weight: bold;
+        }
+
+        .graph-category-content {
+            display: none;
+        }
+
+        .graph-category-content.active {
+            display: block;
+        }
+
+
+        .status-indicator {
+            padding: 0.5rem;
+            text-align: center;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            border-radius: 5px;
+        }
+
+        .status-ready {
+            background: rgba(0, 255, 136, 0.2);
+            border: 2px solid #00ff88;
+            color: #00ff88;
+        }
+
+        .status-flying {
+            background: rgba(0, 255, 255, 0.2);
+            border: 2px solid #00ffff;
+            color: #00ffff;
+            animation: pulse 1s infinite;
+        }
+
+        .status-crashed, .status-failure {
+            background: rgba(255, 68, 68, 0.2);
+            border: 2px solid #ff4444;
+            color: #ff4444;
+            animation: pulse 0.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Education Page */
+        .education-content {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .education-section {
+            background: rgba(22, 33, 62, 0.8);
+            border: 2px solid #00ff88;
+            border-radius: 10px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            backdrop-filter: blur(10px);
+        }
+
+        .education-section h2 {
+            color: #00ffff;
+            margin-bottom: 1rem;
+            text-shadow: 0 0 10px #00ffff;
+        }
+
+        .education-section h3 {
+            color: #ffaa00;
+            margin-top: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .formula {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 1rem;
+            margin: 1rem 0;
+            border-left: 4px solid #00ff88;
+            font-family: 'Courier New', monospace;
+            color: #00ffff;
+            overflow-x: auto;
+        }
+
+        .variable-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1rem 0;
+        }
+
+        .variable-table th, .variable-table td {
+            border: 1px solid #00ff88;
+            padding: 0.7rem;
+            text-align: left;
+        }
+
+        .variable-table th {
+            background: rgba(0, 255, 136, 0.2);
+            color: #00ffff;
+        }
+
+        .variable-table td {
+            color: #aaffcc;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #00ff88;
+            border-radius: 5px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #00ffff;
+        }
+
+        /* Throttle control */
+        .throttle-control {
+            margin: 1rem 0;
+        }
+
+        .throttle-slider {
+            width: 100%;
+            height: 30px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid #00ff88;
+            border-radius: 5px;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .throttle-fill {
+            height: 100%;
+            background: linear-gradient(to right, #00ff88, #ffaa00, #ff4444);
+            border-radius: 3px;
+            transition: width 0.1s;
+        }
+
+        .throttle-value {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-weight: bold;
+            text-shadow: 0 0 5px black;
+        }
+
+        .graph-selector {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .graph-selector label {
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+
+        .graph-selector input[type="checkbox"] {
+            width: auto;
+        }
+
+        /* Modal for flight summary */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+        }
+
+        .modal.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: rgba(22, 33, 62, 0.95);
+            border: 3px solid #00ff88;
+            border-radius: 15px;
+            padding: 2rem;
+            max-width: 900px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 0 50px rgba(0, 255, 136, 0.5);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            border-bottom: 2px solid #00ff88;
+            padding-bottom: 1rem;
+        }
+
+        .modal-header h2 {
+            color: #00ffff;
+            font-size: 1.8rem;
+            text-shadow: 0 0 10px #00ffff;
+        }
+
+        .modal-close {
+            background: transparent;
+            border: 2px solid #ff4444;
+            color: #ff4444;
+            padding: 0.5rem 1rem;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 1rem;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+
+        .modal-close:hover {
+            background: #ff4444;
+            color: white;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .summary-card {
+            background: rgba(0, 0, 0, 0.4);
+            border: 2px solid #00ff88;
+            border-radius: 8px;
+            padding: 1rem;
+            text-align: center;
+        }
+
+        .summary-card .label {
+            color: #aaffcc;
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .summary-card .value {
+            color: #00ffff;
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        .summary-card .unit {
+            color: #ffaa00;
+            font-size: 0.8rem;
+        }
+
+        .graph-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+        }
+
+        .modal-graph {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid #00ff88;
+            border-radius: 5px;
+            padding: 0.5rem;
+        }
+
+        .modal-graph canvas {
+            width: 100%;
+            height: 200px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Starfield background -->
+    <div class="starfield" id="starfield"></div>
+
+    <!-- Header -->
+    <header>
+        <div class="logo">🚀 ROCKETSIM</div>
+        <nav>
+            <button class="nav-btn active" data-page="simulator">Simulator</button>
+            <button class="nav-btn" data-page="education">Education</button>
+        </nav>
+    </header>
+
+    <!-- Main container -->
+    <div class="container">
+        <!-- Simulator Page -->
+        <div class="page active" id="simulator">
+            <div class="simulator-layout">
+                <!-- Left Panel: Controls -->
+                <div class="panel">
+                    <h2>⚙️ Controls</h2>
+                    
+                    <!-- Preset Selection -->
+                    <div class="controls-section">
+                        <h3>Rocket Preset</h3>
+                        <div class="control-group">
+                            <select id="presetSelect">
+                                <option value="custom">Custom</option>
+                                <option value="falcon1">Falcon 1</option>
+                                <option value="falcon9">Falcon 9 (1st Stage)</option>
+                                <option value="saturn5">Saturn V (1st Stage)</option>
+                                <option value="starship">Starship</option>
+                                <option value="soyuz">Soyuz</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Engine Parameters -->
+                    <div class="controls-section">
+                        <h3>Engine</h3>
+                        <div class="control-group">
+                            <label>Max Thrust (N)</label>
+                            <input type="number" id="maxThrust" value="1000000" step="10000">
+                        </div>
+                        <div class="control-group">
+                            <label>Nozzle Area (m²)</label>
+                            <input type="number" id="nozzleArea" value="2.0" step="0.1">
+                        </div>
+                        <div class="control-group">
+                            <label>Mass Flow Rate (kg/s)</label>
+                            <input type="number" id="massFlowRate" value="500" step="10">
+                        </div>
+                        <div class="control-group">
+                            <label>Spool Up Time (s)</label>
+                            <input type="number" id="spoolUpTime" value="0.5" step="0.1">
+                        </div>
+                        <div class="control-group">
+                            <label>Tail Off Time (s)</label>
+                            <input type="number" id="tailOffTime" value="2.0" step="0.1">
+                        </div>
+                    </div>
+
+                    <!-- Aerodynamics -->
+                    <div class="controls-section">
+                        <h3>Aerodynamics</h3>
+                        <div class="control-group">
+                            <label>Drag Coefficient (Cd)</label>
+                            <input type="number" id="dragCoeff" value="0.3" step="0.01">
+                        </div>
+                        <div class="control-group">
+                            <label>Cross-sectional Area (m²)</label>
+                            <input type="number" id="crossArea" value="2.3" step="0.1">
+                        </div>
+                    </div>
+
+                    <!-- Mass -->
+                    <div class="controls-section">
+                        <h3>Mass</h3>
+                        <div class="control-group">
+                            <label>Dry Mass (kg)</label>
+                            <input type="number" id="dryMass" value="5000" step="100">
+                        </div>
+                        <div class="control-group">
+                            <label>Fuel Mass (kg)</label>
+                            <input type="number" id="fuelMass" value="20000" step="100">
+                        </div>
+                    </div>
+
+                    <!-- Limits -->
+                    <div class="controls-section">
+                        <h3>Structural Limits</h3>
+                        <div class="control-group">
+                            <label>Max Q (Pa)</label>
+                            <input type="number" id="maxQ" value="1000000" step="10000">
+                        </div>
+                        <div class="control-group">
+                            <label>Max G-force</label>
+                            <input type="number" id="maxG" value="15.0" step="0.5">
+                        </div>
+                    </div>
+
+                    <!-- Throttle Control -->
+                    <div class="controls-section">
+                        <h3>Throttle Control</h3>
+                        <div class="throttle-control">
+                            <div class="throttle-slider" id="throttleSlider">
+                                <div class="throttle-fill" id="throttleFill"></div>
+                                <div class="throttle-value" id="throttleValue">0%</div>
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                            <button class="btn" onclick="setThrottle(1.0)" style="flex: 1;">Full</button>
+                            <button class="btn" onclick="setThrottle(0.0)" style="flex: 1;">Cut</button>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <button class="btn" onclick="resetSimulation()">🔄 Reset</button>
+                    <button class="btn" onclick="togglePause()" id="pauseBtn">⏸️ Pause</button>
+                    
+                    <div class="controls-section" style="margin-top: 1rem;">
+                        <h3>Auto Simulate</h3>
+                        <div class="control-group">
+                            <label>Duration Mode</label>
+                            <select id="autoSimDuration">
+                                <option value="crash">Until Crash</option>
+                                <option value="1000">1000 seconds</option>
+                                <option value="custom">Custom Duration</option>
+                            </select>
+                        </div>
+                        <div class="control-group" id="customDurationGroup" style="display: none;">
+                            <label>Custom Duration (s)</label>
+                            <input type="number" id="customDuration" value="500" step="10" min="10">
+                        </div>
+                        <button class="btn" onclick="autoSimulate()" style="background: rgba(0, 255, 255, 0.1); border-color: #00ffff; color: #00ffff;">⚡ Auto Simulate</button>
+                    </div>
+                </div>
+
+                <!-- Center: Canvas and Graphs Stacked -->
+                <div style="display: flex; flex-direction: column; gap: 15px;">
+                    <!-- Canvas at top (reduced height) -->
+                    <div class="canvas-container">
+                        <canvas id="simulatorCanvas" width="800" height="400"></canvas>
+                    </div>
+
+                    <!-- Graphs below canvas - larger area -->
+                    <div class="panel" style="padding: 15px;">
+                        <h2>📈 Live Graphs</h2>
+                        
+                        <!-- Graph Container -->
+                        <div id="graphsContainer"></div>
+                    </div>
+                </div>
+
+                <!-- Right Panel: Telemetry and Graph Controls -->
+                <div class="panel">
+                    <h2>📊 Telemetry</h2>
+                    
+                    <div class="status-indicator" id="statusIndicator">Ready</div>
+
+                    <div id="telemetryData">
+                        <div class="telemetry-item">
+                            <span class="label">Altitude:</span>
+                            <span class="value" id="telAltitude">0 m</span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="label">Velocity:</span>
+                            <span class="value" id="telVelocity">0 m/s</span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="label">Mass:</span>
+                            <span class="value" id="telMass">0 kg</span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="label">Throttle:</span>
+                            <span class="value" id="telThrottle">0%</span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="label">Mach:</span>
+                            <span class="value" id="telMach">0.00</span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="label">Dynamic Pressure:</span>
+                            <span class="value" id="telQ">0 Pa</span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="label">Thrust:</span>
+                            <span class="value" id="telThrust">0 N</span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="label">Drag:</span>
+                            <span class="value" id="telDrag">0 N</span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="label">Gravity:</span>
+                            <span class="value" id="telGravity">0 N</span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="label">Air Density:</span>
+                            <span class="value" id="telDensity">0 kg/m³</span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="label">Pressure:</span>
+                            <span class="value" id="telPressure">0 Pa</span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="label">Sim Time:</span>
+                            <span class="value" id="telTime">0.0 s</span>
+                        </div>
+                    </div>
+
+                    <!-- Graph Category Selector (moved below telemetry) -->
+                    <div style="margin-top: 2rem;">
+                        <h3 style="color: #00ff88; margin-bottom: 0.5rem;">Toggle Graph</h3>
+                        <div style="display: flex; flex-direction: column; gap: 8px;">
+                            <button class="graph-category-btn active" onclick="switchGraphCategory('motion')">🚀 Motion</button>
+                            <button class="graph-category-btn" onclick="switchGraphCategory('environment')">🌍 Environment</button>
+                            <button class="graph-category-btn" onclick="switchGraphCategory('dynamics')">⚡ Dynamics</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Education Page -->
+        <div class="page" id="education">
+            <div class="education-content">
+                <div class="education-section">
+                    <h2>🎓 The Journey to Space: Understanding Rocket Physics</h2>
+                    <p style="font-size: 1.1rem; line-height: 1.8;">Welcome, space explorer! You're about to embark on an incredible journey to understand how rockets work. No PhD required—just curiosity! We'll walk through every force, every challenge, and every triumph a rocket faces on its way to space. Think of this as your mission briefing before launch.</p>
+                </div>
+
+                <div class="education-section">
+                    <h2>🚀 Chapter 1: What is a Rocket?</h2>
+                    <p style="line-height: 1.8;">
+                        At its most basic, a rocket is a vehicle that works on a beautifully simple principle: <strong>throw stuff out the back really fast, and you'll move forward</strong>. Unlike cars that push against roads, or airplanes that push against air, rockets carry everything they need. This makes them the only vehicles capable of working in the vacuum of space!
+                    </p>
+                    
+                    <h3>The Three Numbers That Define a Rocket</h3>
+                    <p style="line-height: 1.8;">
+                        To understand any rocket's journey, you only need to track three fundamental numbers—we call these the <strong>"state variables"</strong> because they describe the rocket's state at any moment in time. Think of them as the rocket's vital signs:
+                    </p>
+
+                    <h3>1. Altitude (Where Are You?)</h3>
+                    <p style="line-height: 1.8;">
+                        This one's straightforward: <strong>how high above sea level are you?</strong> Measured in meters. At liftoff, altitude is zero. Cross the Kármán Line at 100,000 meters (100 km), and you've officially reached space! 
+                    </p>
+                    <p style="line-height: 1.8;">
+                        Why does altitude matter so much? Because everything changes as you climb—the air gets thinner, gravity gets (slightly) weaker, the temperature drops, and the sky turns from blue to black. Your altitude determines which challenges you face.
+                    </p>
+
+                    <h3>2. Velocity (How Fast Are You Going?)</h3>
+                    <p style="line-height: 1.8;">
+                        Velocity tells you <strong>how fast you're moving upward</strong>, measured in meters per second (m/s). A rocket sitting on the launchpad has zero velocity. By the time you're crossing into space, you might be moving at 1,500 m/s (5,400 km/h or 3,400 mph)—faster than a rifle bullet!
+                    </p>
+                    <p style="line-height: 1.8;">
+                        But here's the fascinating part: velocity isn't just "how fast you're going." It's the rate at which your altitude is changing. High velocity means your altitude is increasing rapidly. Zero velocity means you've momentarily stopped climbing (like at apogee, your highest point). Negative velocity? You're falling back to Earth!
+                    </p>
+                    <p style="line-height: 1.8;">
+                        And velocity squared determines drag—double your speed, and drag becomes four times stronger. This makes velocity one of the most critical numbers to watch during flight.
+                    </p>
+
+                    <h3>3. Mass (How Heavy Are You?)</h3>
+                    <p style="line-height: 1.8;">
+                        This is where rockets get interesting! Unlike a car that weighs about the same whether the gas tank is full or empty, a rocket's mass changes <strong>dramatically</strong> during flight. Measured in kilograms (kg).
+                    </p>
+                    <p style="line-height: 1.8;">
+                        A typical rocket might start at 25,000 kg (about 17 cars worth of mass) but end at just 5,000 kg (3-4 cars) after burning all its fuel. That means <strong>80% of what you launched was propellant</strong>! This is the fundamental challenge of spaceflight—you need enormous amounts of fuel to reach space, but that fuel itself is heavy and needs to be accelerated.
+                    </p>
+                    <p style="line-height: 1.8;">
+                        Why does changing mass matter? Because of Newton's second law: <strong>Force = Mass × Acceleration</strong>. If your thrust force stays constant but your mass decreases (as you burn fuel), your acceleration increases! This is why rockets accelerate faster and faster as they climb—they're literally getting lighter every second.
+                    </p>
+
+                    <h3>The Fourth Variable: Throttle</h3>
+                    <p style="line-height: 1.8;">
+                        While not technically part of the "state," there's a fourth number you control: <strong>throttle</strong>. This is your engine power setting, ranging from 0.0 (engines off) to 1.0 (full power). It's like the gas pedal in your car, except instead of making wheels spin faster, it determines how much thrust your engines produce and how much fuel you burn.
+                    </p>
+                    <p style="line-height: 1.8;">
+                        Some rockets can throttle their engines down during critical moments (like passing through Max-Q, which we'll discuss later) to reduce stress on the vehicle. Others run at full throttle the entire time, going for maximum performance. As the pilot, you decide!
+                    </p>
+
+                    <div class="formula">
+<strong>The rocket's state vector:</strong>
+
+State = [altitude, velocity, mass]
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Altitude (y):
+  Starting value: 0 m (sea level)
+  Target: 100,000 m (Kármán Line - space!)
+  Units: meters (m)
+  
+Velocity (v):
+  Starting value: 0 m/s (sitting on launchpad)
+  Typical at space boundary: 1,000-2,000 m/s
+  Units: meters per second (m/s)
+  Note: This is vertical velocity (straight up)
+  
+Mass (m):
+  Starting value: Dry mass + Fuel mass
+  Ending value: Dry mass only
+  Units: kilograms (kg)
+  Example: Start at 25,000 kg, end at 5,000 kg
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Throttle (τ):
+  Range: 0.0 to 1.0 (0% to 100% power)
+  Controls: Thrust output and fuel consumption
+  Note: You control this! The other three are consequences
+        of physics and your throttle choices.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Every 0.01 seconds, the simulator:
+  1. Calculates forces (thrust, gravity, drag)
+  2. Determines acceleration (F_net / mass)
+  3. Updates velocity based on acceleration
+  4. Updates altitude based on velocity
+  5. Updates mass based on fuel consumption
+  6. Repeats!
+
+This is how we simulate the rocket's journey from launchpad to space!
+                    </div>
+
+                    <h3>Why These Three Numbers?</h3>
+                    <p style="line-height: 1.8;">
+                        You might wonder: "What about direction? What about rotation? What about fuel flow rates?" Great questions! Real rockets track dozens or even hundreds of variables. But for understanding vertical flight—straight up—these three capture everything essential:
+                    </p>
+                    <ul style="color: #aaffcc; margin-left: 2rem; line-height: 1.8;">
+                        <li><strong>Altitude</strong> determines your environment (air density, pressure, gravity strength)</li>
+                        <li><strong>Velocity</strong> determines your kinetic energy and drag forces</li>
+                        <li><strong>Mass</strong> determines your inertia and how forces affect you</li>
+                    </ul>
+                    <p style="line-height: 1.8;">
+                        Together, these three numbers completely describe your rocket's motion at any instant. Change any one, and the rocket's future trajectory changes. Master these three, and you understand rocket flight!
+                    </p>
+                </div>
+
+                <div class="education-section">
+                    <h2>🌍 Chapter 2: Earth's Invisible Layers</h2>
+                    <p style="line-height: 1.8;">
+                        Imagine Earth wrapped in a blanket of air, but this blanket isn't uniform—it has distinct layers, each with its own personality. As your rocket climbs, it travels through these layers like a deep-sea diver ascending from the ocean floor. Let's meet each layer:
+                    </p>
+                    
+                    <h3>The Troposphere: Where We Live (0-11 km)</h3>
+                    <p style="line-height: 1.8;">
+                        This is home—the layer where all weather happens, where clouds float, and where commercial airplanes cruise. The air here is thick and full of molecules. At sea level, you're surrounded by about <strong>1.225 kg of air per cubic meter</strong>. That might not sound like much, but when your rocket is moving at hundreds of meters per second, it's like trying to run through water! 
+                    </p>
+                    <p style="line-height: 1.8;">
+                        Here's something cool: the higher you climb, the thinner the air gets. This happens <strong>exponentially</strong>—meaning it doesn't thin out gradually, but faster and faster as you go up. By the time you reach the top of the troposphere, the air is already half as thick as at sea level.
+                    </p>
+
+                    <h3>The Stratosphere: The Ozone Shield (11-50 km)</h3>
+                    <p style="line-height: 1.8;">
+                        Above the troposphere lies the stratosphere, home to the famous <strong>ozone layer</strong> around 20-30 km up. This invisible shield protects all life on Earth by absorbing harmful ultraviolet radiation from the Sun. The air is now incredibly thin—your rocket barely feels it. This is where things start getting easier!
+                    </p>
+
+                    <h3>The Mesosphere: Meteor Territory (50-85 km)</h3>
+                    <p style="line-height: 1.8;">
+                        Higher still, we enter the mesosphere—the coldest layer of Earth's atmosphere. This is where shooting stars burn up! Those beautiful streaks of light you see at night are actually space rocks hitting the atmosphere at such high speed that friction makes them glow white-hot. Your rocket passes through here quickly, heading for the edge of space.
+                    </p>
+
+                    <h3>The Kármán Line: Welcome to Space (100 km)</h3>
+                    <p style="line-height: 1.8;">
+                        At <strong>100 kilometers altitude</strong>, you've crossed the Kármán Line—the official boundary of space! Named after aerospace engineer Theodore von Kármán, this is where the atmosphere becomes so thin that conventional aircraft can't fly anymore. The air is now 1/10,000th as dense as at sea level. You've made it to space! 🚀✨
+                    </p>
+
+                    <div class="formula">
+<strong>How air density changes with altitude:</strong>
+
+ρ(h) = ρ₀ × e^(-h / H)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Where:
+  ρ(h) = air density at altitude h (kg/m³)
+  ρ₀ = sea level density = 1.225 kg/m³
+  h = altitude (meters)
+  H = scale height = 7,400 m
+  e = Euler's number ≈ 2.718
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+The scale height (7,400 m) tells us: "Every 7.4 km up, 
+the air density drops to about 37% of what it was."
+                    </div>
+                </div>
+
+                <div class="education-section">
+                    <h2>⚖️ Chapter 3: Gravity—The Constant Companion</h2>
+                    <p style="line-height: 1.8;">
+                        Here's a truth about space travel: <strong>gravity never lets go</strong>. Even in orbit, astronauts on the International Space Station (400 km up) still feel about 90% of Earth's gravity! They appear weightless not because there's no gravity, but because they're constantly falling around Earth.
+                    </p>
+                    <p style="line-height: 1.8;">
+                        For your rocket, gravity is like a cosmic anchor, always pulling down. At sea level, every kilogram of mass is pulled downward with a force of about <strong>9.81 newtons</strong>. But here's something interesting: as you climb higher, gravity gets slightly weaker. It's not much—even at 100 km altitude, gravity is still 97% as strong—but for long journeys, it matters!
+                    </p>
+                    <p style="line-height: 1.8;">
+                        Think of gravity like this: Earth's gravity reaches out from the planet's center. The farther you are from that center, the weaker the pull. This follows an "inverse square law"—if you double your distance from Earth's center, gravity becomes four times weaker. That's powerful mathematics at work!
+                    </p>
+
+                    <div class="formula">
+<strong>Gravity variation with altitude:</strong>
+
+g(h) = g₀ × (R_earth / (R_earth + h))²
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Where:
+  g(h) = gravity at altitude h (m/s²)
+  g₀ = sea level gravity = 9.80665 m/s²
+  R_earth = Earth's radius = 6,371,000 meters
+  h = altitude above sea level (meters)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Example: At 100 km altitude (Kármán Line)
+  g(100km) = 9.81 × (6,371,000 / 6,471,000)²
+           = 9.81 × 0.969
+           = 9.51 m/s²
+  
+Only 3% weaker than sea level—gravity is persistent!
+                    </div>
+                </div>
+
+                <div class="education-section">
+                    <h2>🔥 Chapter 4: Thrust—The Power to Escape</h2>
+                    <p style="line-height: 1.8;">
+                        Now for the exciting part: <strong>how do we fight gravity?</strong> With thrust! Thrust is the force that pushes your rocket upward, generated by engines that work on a beautifully simple principle discovered by Isaac Newton over 300 years ago: <strong>for every action, there is an equal and opposite reaction</strong>.
+                    </p>
+                    <p style="line-height: 1.8;">
+                        Here's how it works: Your rocket engine burns fuel and oxidizer (like kerosene and liquid oxygen), creating incredibly hot, high-pressure gases. These gases desperately want to escape, so they blast out the back of the rocket through a carefully shaped nozzle at tremendous speed—sometimes 3,000 meters per second! As these gases shoot downward, they push the rocket upward with equal force. It's like blowing up a balloon and letting it go—the air rushing out one way makes the balloon fly the other way!
+                    </p>
+                    
+                    <h3>The Altitude Effect: Engines Get Stronger!</h3>
+                    <p style="line-height: 1.8;">
+                        Here's something magical about rocket engines: <strong>they produce MORE thrust as you climb higher</strong>! Why? At sea level, the atmosphere is pressing against the rocket exhaust with atmospheric pressure (about 101,325 pascals). This back-pressure fights against the exhaust, reducing thrust. But as you climb and the air thins out, there's less back-pressure fighting the exhaust, so you get more thrust "for free"!
+                    </p>
+                    <p style="line-height: 1.8;">
+                        Engineers call the maximum thrust an engine can produce in the vacuum of space its <strong>"vacuum thrust"</strong>. At sea level, the same engine might produce only 85% of that value. By 30 km altitude, it's already producing 98%. This is why rockets accelerate faster as they climb—not just because they're burning fuel and getting lighter, but because the engines literally get stronger!
+                    </p>
+
+                    <div class="formula">
+<strong>Thrust force at different altitudes:</strong>
+
+F_thrust = τ × (F_vac - A_nozzle × P_atm)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Where:
+  F_thrust = actual thrust produced (Newtons)
+  τ = throttle setting (0.0 to 1.0)
+  F_vac = maximum thrust in vacuum (N)
+  A_nozzle = nozzle exit area (m²)
+  P_atm = atmospheric pressure at altitude (Pa)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Example: Falcon 9 Merlin engine at sea level
+  F_vac = 934,000 N (vacuum thrust)
+  A_nozzle = 1.3 m²
+  P_atm = 101,325 Pa (sea level)
+  
+  F_thrust = 1.0 × (934,000 - 1.3 × 101,325)
+           = 1.0 × (934,000 - 131,722)
+           = 802,278 N
+  
+That's 86% of vacuum thrust—losing 132 kN to back-pressure!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+At 30 km altitude (P_atm ≈ 1,200 Pa):
+  F_thrust = 934,000 - (1.3 × 1,200)
+           = 932,440 N
+  
+Now producing 99.8% of vacuum thrust—almost full power!
+                    </div>
+                </div>
+
+                <div class="education-section">
+                    <h2>💨 Chapter 5: Drag—The Atmospheric Enemy</h2>
+                    <p style="line-height: 1.8;">
+                        As your rocket speeds through the atmosphere, it has to push air molecules out of the way. Those air molecules don't like being moved—they push back! This resistance is called <strong>aerodynamic drag</strong>, and at high speeds, it's a formidable opponent.
+                    </p>
+                    <p style="line-height: 1.8;">
+                        Think about sticking your hand out of a moving car window. At 30 km/h, the wind feels gentle. At 100 km/h, it pushes hard. At 300 km/h (if you could survive it), the force would be tremendous! That's because drag force increases with the <strong>square of velocity</strong>—double your speed, and drag becomes FOUR times stronger. This is why drag is a rocket's worst enemy in the thick lower atmosphere.
+                    </p>
+                    
+                    <h3>Dynamic Pressure: The Real Measure of Stress</h3>
+                    <p style="line-height: 1.8;">
+                        Engineers don't just worry about drag—they worry about <strong>dynamic pressure</strong> (nicknamed "Q"). Dynamic pressure measures the kinetic energy of air molecules hitting the rocket. It depends on two things: how dense the air is, and how fast you're moving through it. The formula is elegant: <strong>Q = ½ × density × velocity²</strong>
+                    </p>
+                    <p style="line-height: 1.8;">
+                        Here's the drama: early in flight, you're in thick air but moving slowly (low Q). High up, you're moving incredibly fast but the air is thin (also low Q). But somewhere in between—usually around 10-15 km altitude—you hit <strong>"Max-Q"</strong>, the point of maximum dynamic pressure. This is the most stressful moment of the entire flight! If Max-Q exceeds your rocket's structural limits, the vehicle can literally rip apart. That's why you'll often hear mission control call out "Max-Q" during launches—it's the moment of maximum danger.
+                    </p>
+                    <p style="line-height: 1.8;">
+                        Many rockets actually <strong>throttle down their engines</strong> just before Max-Q to avoid overstressing the vehicle. Once past Max-Q, they throttle back up to full power. It's like a runner pacing themselves through the hardest part of a race!
+                    </p>
+
+                    <div class="formula">
+<strong>Drag force equation:</strong>
+
+F_drag = -½ × ρ × v × |v| × C_d × A
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Where:
+  F_drag = drag force (Newtons, negative = opposes motion)
+  ρ = air density at altitude (kg/m³)
+  v = velocity (m/s)
+  |v| = absolute value of velocity
+  C_d = drag coefficient (dimensionless)
+  A = cross-sectional area (m²)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+The drag coefficient (C_d) depends on the rocket's shape:
+  Streamlined rocket: C_d ≈ 0.3
+  Blunt object: C_d ≈ 1.2
+  Flat plate: C_d ≈ 2.0
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+<strong>Dynamic pressure (Q):</strong>
+
+Q = ½ × ρ × v²
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Where:
+  Q = dynamic pressure (Pascals)
+  ρ = air density (kg/m³)
+  v = velocity (m/s)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Example: Max-Q scenario at 12 km altitude
+  Altitude: 12,000 m
+  Air density: ≈ 0.3 kg/m³ (1/4 of sea level)
+  Velocity: 400 m/s (1,440 km/h)
+  
+  Q = 0.5 × 0.3 × (400)²
+    = 0.5 × 0.3 × 160,000
+    = 24,000 Pa (24 kiloPascals)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+For comparison:
+  Sea level: 101 kPa
+  Max-Q: 24-35 kPa (typical for most rockets)
+  Space: 0 kPa (no air!)
+                    </div>
+                </div>
+
+                <div class="education-section">
+                    <h2>💥 Chapter 6: Breaking the Sound Barrier</h2>
+                    <p style="line-height: 1.8;">
+                        As your rocket accelerates through the atmosphere, something dramatic happens around 340 meters per second (1,225 km/h at sea level): you approach the <strong>speed of sound</strong>. This isn't just a milestone—it's a physical transformation of how air flows around your rocket.
+                    </p>
+                    
+                    <h3>What is Mach Number?</h3>
+                    <p style="line-height: 1.8;">
+                        We measure your speed relative to sound using <strong>Mach number</strong>. Mach 1 means you're traveling at the speed of sound. Mach 2 means twice the speed of sound. But here's the tricky part: the speed of sound itself changes with altitude! At sea level, sound travels at about 340 m/s. At 12 km altitude where it's much colder, sound travels at only 295 m/s. So the same rocket velocity could be Mach 0.8 at sea level but Mach 1.2 at altitude!
+                    </p>
+                    
+                    <h3>The Transonic Danger Zone</h3>
+                    <p style="line-height: 1.8;">
+                        Between <strong>Mach 0.8 and Mach 1.2</strong>, you're in the "transonic regime"—a turbulent transition zone where both subsonic and supersonic airflow exist around your rocket simultaneously. This creates shock waves, unstable pressure distributions, and a massive spike in drag. Your drag coefficient can <strong>more than double</strong> in this range!
+                    </p>
+                    <p style="line-height: 1.8;">
+                        When Chuck Yeager first broke the sound barrier in 1947, his plane shook violently as shock waves formed and disappeared. Today's rockets experience the same phenomenon, which is why this region is carefully monitored. The drag spike adds tremendous stress to the structure, often occurring near the same time as Max-Q. It's a double-whammy!
+                    </p>
+                    <p style="line-height: 1.8;">
+                        Once you're fully supersonic (above Mach 1.2), things smooth out again. The shock waves stabilize, and drag actually decreases compared to the transonic peak. By Mach 5 (hypersonic speeds), drag has settled to a new, lower value. Your rocket has literally punched through the sound barrier!
+                    </p>
+
+                    <div class="formula">
+<strong>Mach number calculation:</strong>
+
+M = v / a(h)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Where:
+  M = Mach number (dimensionless)
+  v = velocity (m/s)
+  a(h) = speed of sound at altitude h (m/s)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+<strong>Speed of sound varies with temperature:</strong>
+
+a(h) = √(γ × R × T(h))
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Where:
+  γ = adiabatic index = 1.4 (for air)
+  R = specific gas constant = 287.05 J/(kg·K)
+  T(h) = temperature at altitude (Kelvin)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Temperature decreases with altitude:
+  T(h) = T₀ - (L × h)
+  T₀ = 288.15 K (sea level, 15°C)
+  L = 0.0065 K/m (lapse rate)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Flight regimes:
+  M < 0.8    → Subsonic (normal flight)
+  M = 0.8-1.2 → Transonic (shock waves forming)
+  M = 1.2-5.0 → Supersonic (stable shock waves)
+  M > 5.0    → Hypersonic (extreme heating)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+<strong>Transonic drag coefficient spike:</strong>
+
+Subsonic (M < 0.8):
+  C_d = C_d0 (baseline drag)
+
+Transonic (0.8 ≤ M ≤ 1.2):
+  Drag increases up to 2.5× baseline!
+  C_d = C_d0 + (M - 0.8)/0.4 × (2.5×C_d0 - C_d0)
+
+Supersonic (M > 1.2):
+  Drag gradually decreases back down
+  Stabilizes at about 1.2×C_d0 by Mach 5
+
+This is why breaking the sound barrier requires so much power!
+                    </div>
+                </div>
+
+                <div class="education-section">
+                    <h2>⚙️ Chapter 7: The Rocket Equation—Why Space is Hard</h2>
+                    <p style="line-height: 1.8;">
+                        Here's the brutal truth about rockets: <strong>most of what you launch is fuel</strong>. A typical rocket might be 90% propellant by mass, leaving only 10% for structure, engines, payload, and everything else. Why this absurd ratio? Because of the tyranny of the rocket equation.
+                    </p>
+                    <p style="line-height: 1.8;">
+                        Every second your engine fires, you're throwing mass out the back to generate thrust. But here's the catch: that mass you're throwing away was also mass you had to accelerate earlier! It's like climbing a mountain while carrying a heavy backpack, but the backpack keeps getting lighter because you're eating the supplies. Except with rockets, we need that "backpack" to be HUGE because we need so much velocity change (called "delta-v") to reach space.
+                    </p>
+                    
+                    <h3>Specific Impulse: The MPG of Rockets</h3>
+                    <p style="line-height: 1.8;">
+                        Just like cars have "miles per gallon," rockets have <strong>specific impulse (Isp)</strong>—measured in seconds. It tells you how many seconds one kilogram of propellant can produce one kilogram-force of thrust. Higher Isp means more efficient engines. Chemical rockets typically achieve:
+                    </p>
+                    <ul style="color: #aaffcc; margin-left: 2rem; line-height: 1.8;">
+                        <li><strong>Solid fuel:</strong> Isp = 250-280 seconds (simple but inefficient)</li>
+                        <li><strong>Kerosene + Oxygen:</strong> Isp = 300-330 seconds (Falcon 9 uses this)</li>
+                        <li><strong>Hydrogen + Oxygen:</strong> Isp = 380-450 seconds (most efficient, but hydrogen is hard to handle)</li>
+                    </ul>
+                    <p style="line-height: 1.8;">
+                        Every second of Isp matters enormously. An engine with 330s Isp can deliver the same total velocity change as an engine with 300s Isp, but using 10% less fuel! That "saved" mass can become payload—satellites, cargo, or astronauts.
+                    </p>
+
+                    <div class="formula">
+<strong>The Tsiolkovsky Rocket Equation:</strong>
+
+Δv = Isp × g₀ × ln(m_initial / m_final)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Where:
+  Δv = total velocity change achievable (m/s)
+  Isp = specific impulse (seconds)
+  g₀ = 9.80665 m/s² (standard gravity)
+  m_initial = initial mass (fuel + rocket)
+  m_final = final mass (empty rocket)
+  ln = natural logarithm
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+<strong>Mass flow rate during burn:</strong>
+
+dm/dt = -τ × ṁ
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Where:
+  dm/dt = rate of mass change (kg/s, negative = losing mass)
+  τ = throttle setting (0.0 to 1.0)
+  ṁ = maximum mass flow rate (kg/s)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Example: Falcon 9 first stage
+  Initial mass: 433,100 kg (full)
+  Final mass: 25,600 kg (empty)
+  Mass ratio: 433,100 / 25,600 = 16.9
+  Isp: 282 seconds (sea level)
+  
+  Δv = 282 × 9.81 × ln(16.9)
+     = 2,766 × 2.83
+     = 7,827 m/s
+  
+This is enough to reach space and then some!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+To reach orbit requires about 9,400 m/s of Δv when accounting
+for gravity losses and drag. That's why staging (dropping empty
+fuel tanks) is essential—no single stage can do it alone!
+                    </div>
+                </div>
+
+                <div class="education-section">
+                    <h2>🎯 Chapter 8: Real Rockets in Action</h2>
+                    <p style="line-height: 1.8;">
+                        Let's look at some real rockets and see these principles in action! Each rocket is an engineering marvel, optimized for specific missions with different trade-offs.
+                    </p>
+
+                    <h3>Falcon 1: The Scrappy Pioneer</h3>
+                    <p style="line-height: 1.8;">
+                        SpaceX's first rocket was small but mighty. With just <strong>480 kN of vacuum thrust</strong> and a mass of about 28,000 kg fully fueled, it could lift 670 kg to low Earth orbit. After three failures, the fourth Falcon 1 became the first privately-developed liquid-fuel rocket to reach orbit (2008). It proved that a small team with big dreams could compete with nations.
+                    </p>
+
+                    <h3>Falcon 9: The Workhorse</h3>
+                    <p style="line-height: 1.8;">
+                        The rocket that changed everything. Falcon 9's first stage uses <strong>nine Merlin engines producing 8,200 kN combined vacuum thrust</strong>. The genius? It can land the first stage and reuse it! By recovering and refurbishing boosters, SpaceX cut launch costs by 30-60%. The first stage carries 395 tons of propellant and burns for about 2.5 minutes before separation.
+                    </p>
+
+                    <h3>Saturn V: The Moon Rocket</h3>
+                    <p style="line-height: 1.8;">
+                        The most powerful rocket to ever fly successfully. Saturn V's first stage produced an staggering <strong>37,300 kN of vacuum thrust</strong> from five F-1 engines—each engine larger than a small car! Standing 111 meters tall and weighing 2,970 tons fully fueled, it could send 45 tons to the Moon. Between 1967-1973, Saturn V had a perfect success record: 13 launches, 13 successes. It remains the gold standard of rocket engineering.
+                    </p>
+
+                    <h3>Starship: The Future</h3>
+                    <p style="line-height: 1.8;">
+                        SpaceX's ambitious next-generation rocket. The Super Heavy booster uses 33 Raptor engines producing <strong>72,000 kN of thrust</strong>—nearly double the Saturn V! Standing 120 meters tall and designed to be fully reusable, Starship aims to reduce launch costs by another order of magnitude. If successful, it could carry 100-150 tons to low Earth orbit—and eventually to Mars.
+                    </p>
+
+                    <div class="formula">
+<strong>Comparing rocket performance:</strong>
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Falcon 1:
+  Thrust: 480 kN (vacuum)
+  Mass: 28,400 kg (wet) / 1,400 kg (dry)
+  Payload to LEO: 670 kg
+  Status: Retired (proved private spaceflight viable)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Falcon 9 (Block 5):
+  Thrust: 8,200 kN (vacuum, 9× Merlin 1D)
+  Mass: 549,054 kg (wet) / 25,600 kg (dry)
+  Payload to LEO: 22,800 kg
+  Status: Active workhorse, most-flown orbital rocket
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Saturn V:
+  Thrust: 37,300 kN (vacuum, 5× F-1)
+  Mass: 2,970,000 kg (wet) / 130,000 kg (dry)
+  Payload to LEO: 140,000 kg
+  Payload to Moon: 45,000 kg
+  Status: Retired 1973 (still most powerful successful rocket)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Starship (Super Heavy):
+  Thrust: 72,000 kN (33× Raptor 2)
+  Mass: 5,000,000 kg (wet, estimated)
+  Payload to LEO: 100-150,000 kg
+  Status: In development (aims for Mars missions)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Fun fact: A single Saturn V F-1 engine produced more thrust
+than all four engines of a Boeing 747 combined! And it burned
+through 2,600 kg of fuel every second—more than 50 bathtubs
+worth of propellant per second!
+                    </div>
+                </div>
+
+                <div class="education-section">
+                    <h2>🎮 Chapter 9: Flying Your Mission</h2>
+                    <p style="line-height: 1.8;">
+                        Now that you understand the physics, you're ready to fly! Here are some tips for successful launches in the simulator:
+                    </p>
+
+                    <h3>The Launch Profile</h3>
+                    <p style="line-height: 1.8;">
+                        <strong>0-10 km (Troposphere):</strong> Full throttle! You're fighting maximum gravity and still in thick air. This is where you build initial velocity. Watch for Max-Q around 10-15 km—you might see the rocket glow orange as dynamic pressure peaks.
+                    </p>
+                    <p style="line-height: 1.8;">
+                        <strong>10-50 km (Stratosphere):</strong> The acceleration really picks up here! Air is thinning rapidly, drag is dropping, and your engines are producing more thrust. You'll break the sound barrier early in this zone—watch for the shock wave effect!
+                    </p>
+                    <p style="line-height: 1.8;">
+                        <strong>50-100 km (Mesosphere):</strong> You're nearly in space. Air resistance is negligible now. Your biggest enemy is still gravity, constantly pulling you back. Keep burning!
+                    </p>
+                    <p style="line-height: 1.8;">
+                        <strong>100 km+ (Space!):</strong> Congratulations! You've crossed the Kármán Line. In the simulation, you'll eventually run out of fuel and fall back. In reality, you'd need a second stage to achieve orbital velocity (about 7,800 m/s horizontally). But reaching 100 km straight up is still an incredible achievement!
+                    </p>
+
+                    <h3>Understanding the Graphs</h3>
+                    <p style="line-height: 1.8;">
+                        <strong>Altitude vs Time:</strong> Shows your climb profile. Should be steep initially, gradually curving as you trade thrust for altitude.
+                    </p>
+                    <p style="line-height: 1.8;">
+                        <strong>Velocity vs Time:</strong> Accelerates fastest in the middle of the flight when drag is low but you still have fuel. Peaks just before fuel runs out.
+                    </p>
+                    <p style="line-height: 1.8;">
+                        <strong>Forces Graph:</strong> Watch how thrust (green) stays high while gravity (red) slowly decreases. Drag (orange) peaks at Max-Q then vanishes. When thrust and drag go to zero, only gravity remains—and you start falling!
+                    </p>
+
+                    <h3>Pro Tips</h3>
+                    <ul style="color: #aaffcc; margin-left: 2rem; line-height: 1.8;">
+                        <li><strong>Watch your Max-Q!</strong> If the dynamic pressure graph shows red warnings, you're stressing the structure. Consider lower thrust settings.</li>
+                        <li><strong>Fuel is precious:</strong> Every kilogram of fuel you save early can go toward higher altitude. But if you throttle too low, you won't beat gravity!</li>
+                        <li><strong>Try different rockets:</strong> Saturn V is a beast but burns fuel incredibly fast. Falcon 9 is more efficient and can reach amazing altitudes.</li>
+                        <li><strong>Use Auto Simulate:</strong> Run instant simulations to see complete mission profiles and optimize your settings!</li>
+                    </ul>
+                </div>
+
+                <div class="education-section">
+                    <h2>🌟 Epilogue: The Real Achievement</h2>
+                    <p style="line-height: 1.8; font-size: 1.1rem;">
+                        Every real rocket launch represents thousands of people working together—engineers, scientists, technicians, and dreamers—all solving impossibly hard problems to achieve something that seems magical: leaving Earth. When you watch your simulated rocket climb through the atmosphere, remember that real rockets do this in real life, carrying real people and precious cargo, with no room for error.
+                    </p>
+                    <p style="line-height: 1.8; font-size: 1.1rem;">
+                        Rocket science isn't actually about being impossibly smart—it's about understanding fundamental physics deeply and applying it with precision and care. Now you understand what makes rockets work, why space is hard, and what challenges engineers face. You're not just playing with a simulator anymore—you're thinking like a rocket scientist. 🚀
+                    </p>
+                    <p style="line-height: 1.8; font-size: 1.1rem; text-align: center; margin-top: 2rem;">
+                        <strong>Now go forth and launch! The sky is no longer the limit—it's just the beginning.</strong>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flight Summary Modal -->
+    <div class="modal" id="flightSummaryModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📊 Flight Analysis</h2>
+                <button class="modal-close" onclick="closeModal()">✕ Close</button>
+            </div>
+            
+            <div class="summary-grid" id="summaryStats"></div>
+            
+            <h3 style="color: #00ffff; margin: 1.5rem 0 1rem 0;">Flight Profile Graphs</h3>
+            <div class="graph-grid" id="modalGraphs"></div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== ROCKET PHYSICS ENGINE ====================
+        
+        class Environment {
+            static G0 = 9.80665;
+            static R_EARTH = 6371000.0;
+            static RHO_SL = 1.225;
+            static P_SL = 101325.0;
+            static SCALE_HEIGHT = 7400.0;
+            static KL_HEIGHT = 100000.0;
+            static T_SL = 288.15;
+            static LAPSE_RATE = 0.0065;
+            static GAMMA = 1.4;
+            static R_GAS = 287.05;
+
+            static getGravity(altitude) {
+                const r = this.R_EARTH + altitude;
+                return this.G0 * Math.pow(this.R_EARTH / r, 2);
+            }
+
+            static getDensity(altitude) {
+                if (altitude > this.KL_HEIGHT) return 0.0;
+                return this.RHO_SL * Math.exp(-altitude / this.SCALE_HEIGHT);
+            }
+
+            static getPressure(altitude) {
+                if (altitude > this.KL_HEIGHT) return 0.0;
+                return this.P_SL * Math.exp(-altitude / this.SCALE_HEIGHT);
+            }
+
+            static getTemperature(altitude) {
+                if (altitude > 100000.0) return 0.0;
+                const temp = this.T_SL - (this.LAPSE_RATE * altitude);
+                return Math.max(temp, 216.65);
+            }
+
+            static getSpeedOfSound(altitude) {
+                const temp = this.getTemperature(altitude);
+                if (temp <= 0.0) return 0.0;
+                return Math.sqrt(this.GAMMA * this.R_GAS * temp);
+            }
+        }
+
+        class Rocket {
+            constructor(params) {
+                this.state = {
+                    altitude: 0.0,
+                    velocity: 0.0,
+                    mass: params.dryMass + params.fuelMass
+                };
+
+                this.params = params;
+                this.currentThrottle = 0.0;
+                this.status = 'READY';
+                this.simTime = 0.0;
+                this.maxAltitude = 0.0;
+                this.burnTime = 0.0;
+
+                // Telemetry
+                this.telemetry = {
+                    drag: 0, thrust: 0, gravity: 0,
+                    pressure: 0, density: 0, q: 0, mach: 0, cd: 0
+                };
+            }
+
+            getDragCoefficient(mach) {
+                const cd = this.params.dragCoeff;
+                if (mach < 0.8) {
+                    return cd;
+                } else if (mach <= 1.2) {
+                    const sd = (mach - 0.8) / 0.4;
+                    const peakCd = cd * 2.5;
+                    return cd + sd * (peakCd - cd);
+                } else {
+                    const peakCd = cd * 2.5;
+                    const supersonicCd = cd * 1.2;
+                    if (mach > 5.0) return supersonicCd;
+                    const sd = (mach - 1.2) / 3.8;
+                    return peakCd - sd * (peakCd - supersonicCd);
+                }
+            }
+
+            derivative(state, throttle) {
+                const y = state.altitude;
+                const v = state.velocity;
+                let m = state.mass;
+
+                // Clamp mass at dry mass
+                if (m < this.params.dryMass) {
+                    m = this.params.dryMass;
+                }
+
+                const g = Environment.getGravity(y);
+                const rho = Environment.getDensity(y);
+                const pAtm = Environment.getPressure(y);
+                const soundSpeed = Environment.getSpeedOfSound(y);
+                const localMach = soundSpeed > 0 ? Math.abs(v) / soundSpeed : 0;
+                const localQ = 0.5 * rho * v * v;
+                const cd = this.getDragCoefficient(localMach);
+
+                let forceThrust = 0;
+                let actualMassFlow = 0;
+                if (m > this.params.dryMass) {
+                    const maxThrustAtAltitude = Math.max(0, 
+                        this.params.maxThrust - (this.params.nozzleArea * pAtm));
+                    forceThrust = throttle * maxThrustAtAltitude;
+                    actualMassFlow = throttle * this.params.massFlowRate;
+                }
+
+                const forceGravity = -m * g;
+                const forceDrag = -0.5 * rho * v * Math.abs(v) * cd * this.params.crossArea;
+                const forceNet = forceGravity + forceDrag + forceThrust;
+
+                // Store telemetry
+                this.telemetry = {
+                    drag: forceDrag,
+                    thrust: forceThrust,
+                    gravity: forceGravity,
+                    pressure: pAtm,
+                    density: rho,
+                    q: localQ,
+                    mach: localMach,
+                    cd: cd
+                };
+
+                return {
+                    altitude: v,
+                    velocity: forceNet / m,
+                    mass: -actualMassFlow
+                };
+            }
+
+            update(dt, inputThrottle) {
+                // Check if we have enough fuel for this timestep
+                if (this.state.mass <= this.params.dryMass + this.params.massFlowRate * dt) {
+                    inputThrottle = 0.0;
+                }
+
+                // Force shutdown if we only have tail-off fuel reserve left
+                // This ensures smooth engine tail-off instead of abrupt cutoff
+                if (this.state.mass <= this.params.dryMass + this.params.massFlowRate * this.params.tailOffTime / 2) {
+                    inputThrottle = 0.0; // Force shutdown to allow tail-off
+                }
+
+                if (this.status === 'STRUCTURAL_FAILURE' || this.status === 'CRASHED') {
+                    return;
+                }
+
+                // Engine dynamics
+                const rate = inputThrottle > this.currentThrottle ?
+                    1.0 / this.params.spoolUpTime :
+                    1.0 / this.params.tailOffTime;
+
+                const delta = inputThrottle - this.currentThrottle;
+                const change = rate * dt;
+
+                if (Math.abs(delta) < change) {
+                    this.currentThrottle = inputThrottle;
+                } else {
+                    this.currentThrottle += delta > 0 ? change : -change;
+                }
+
+                // RK4 Integration
+                const k1 = this.derivative(this.state, this.currentThrottle);
+                
+                const state2 = {
+                    altitude: this.state.altitude + k1.altitude * dt / 2,
+                    velocity: this.state.velocity + k1.velocity * dt / 2,
+                    mass: this.state.mass + k1.mass * dt / 2
+                };
+                const k2 = this.derivative(state2, this.currentThrottle);
+
+                const state3 = {
+                    altitude: this.state.altitude + k2.altitude * dt / 2,
+                    velocity: this.state.velocity + k2.velocity * dt / 2,
+                    mass: this.state.mass + k2.mass * dt / 2
+                };
+                const k3 = this.derivative(state3, this.currentThrottle);
+
+                const state4 = {
+                    altitude: this.state.altitude + k3.altitude * dt,
+                    velocity: this.state.velocity + k3.velocity * dt,
+                    mass: this.state.mass + k3.mass * dt
+                };
+                const k4 = this.derivative(state4, this.currentThrottle);
+
+                this.state.altitude += (dt / 6.0) * (k1.altitude + 2*k2.altitude + 2*k3.altitude + k4.altitude);
+                this.state.velocity += (dt / 6.0) * (k1.velocity + 2*k2.velocity + 2*k3.velocity + k4.velocity);
+                this.state.mass += (dt / 6.0) * (k1.mass + 2*k2.mass + 2*k3.mass + k4.mass);
+
+                // Clamp mass at dry mass
+                if (this.state.mass < this.params.dryMass) {
+                    this.state.mass = this.params.dryMass;
+                }
+
+                this.simTime += dt;
+
+                // Track max altitude for apogee
+                if (this.state.altitude > (this.maxAltitude || 0)) {
+                    this.maxAltitude = this.state.altitude;
+                }
+
+                // Track burn time
+                if (this.currentThrottle > 0.01 && this.state.mass > this.params.dryMass) {
+                    this.burnTime = (this.burnTime || 0) + dt;
+                }
+
+                // Ground check
+                if (this.state.altitude <= 0.0) {
+                    this.state.altitude = 0.0;
+                    if (Math.abs(this.state.velocity) > 10.0) {
+                        this.status = 'CRASHED';
+                        console.log('CRITICAL FAILURE: Lithobraking detected.');
+                    } else {
+                        this.state.velocity = 0.0;
+                    }
+                }
+
+                // Structural check
+                if (this.telemetry.q > this.params.maxQ) {
+                    this.status = 'STRUCTURAL_FAILURE';
+                    console.log(`CRITICAL FAILURE: Max Q Exceeded! (${this.telemetry.q} Pa)`);
+                }
+
+                if (this.currentThrottle > 0 && this.status === 'READY') {
+                    this.status = 'FLYING';
+                }
+            }
+
+            getState() {
+                return { ...this.state };
+            }
+
+            getTelemetry() {
+                return { ...this.telemetry };
+            }
+        }
+
+        // ==================== ROCKET PRESETS ====================
+        
+        const PRESETS = {
+            custom: {
+                maxThrust: 1000000,
+                nozzleArea: 2.0,
+                massFlowRate: 500,
+                spoolUpTime: 0.5,
+                tailOffTime: 2.0,
+                dragCoeff: 0.3,
+                crossArea: 2.3,
+                dryMass: 5000,
+                fuelMass: 20000,
+                maxQ: 1000000,
+                maxG: 15.0
+            },
+            falcon1: {
+                maxThrust: 480000, // 480 kN vacuum
+                nozzleArea: 0.5,
+                massFlowRate: 140,
+                spoolUpTime: 0.8,
+                tailOffTime: 2.5,
+                dragCoeff: 0.35,
+                crossArea: 0.785,
+                dryMass: 1400,
+                fuelMass: 27000,
+                maxQ: 30000,
+                maxG: 12.0
+            },
+            falcon9: {
+                maxThrust: 8200000, // 8200 kN vacuum (9x Merlin 1D)
+                nozzleArea: 4.0,
+                massFlowRate: 2450,
+                spoolUpTime: 1.0,
+                tailOffTime: 3.0,
+                dragCoeff: 0.3,
+                crossArea: 11.3,
+                dryMass: 25600,
+                fuelMass: 395700,
+                maxQ: 35000,
+                maxG: 10.0
+            },
+            saturn5: {
+                maxThrust: 37300000, // 37.3 MN vacuum (5x F-1)
+                nozzleArea: 10.0,
+                massFlowRate: 13000,
+                spoolUpTime: 1.5,
+                tailOffTime: 4.0,
+                dragCoeff: 0.4,
+                crossArea: 39.3,
+                dryMass: 130000,
+                fuelMass: 2030000,
+                maxQ: 40000,
+                maxG: 8.0
+            },
+            starship: {
+                maxThrust: 16500000, // 16.5 MN vacuum (6x Raptor 2 booster)
+                nozzleArea: 8.0,
+                massFlowRate: 4500,
+                spoolUpTime: 1.2,
+                tailOffTime: 3.5,
+                dragCoeff: 0.25,
+                crossArea: 63.6,
+                dryMass: 85000,
+                fuelMass: 1200000,
+                maxQ: 50000,
+                maxG: 12.0
+            },
+            soyuz: {
+                maxThrust: 4550000, // 4.55 MN vacuum
+                nozzleArea: 3.0,
+                massFlowRate: 1560,
+                spoolUpTime: 1.0,
+                tailOffTime: 2.8,
+                dragCoeff: 0.35,
+                crossArea: 7.07,
+                dryMass: 27000,
+                fuelMass: 250000,
+                maxQ: 32000,
+                maxG: 11.0
+            }
+        };
+
+        // ==================== SIMULATOR STATE ====================
+        
+        let rocket;
+        let isPaused = false;
+        let targetThrottle = 0.0;
+        let lastTime = performance.now();
+        let accumulator = 0.0;
+        const dt = 0.01; // 10ms physics step
+
+        // Telemetry history for graphs
+        const history = {
+            time: [],
+            altitude: [],
+            velocity: [],
+            mass: [],
+            q: [],
+            mach: [],
+            thrust: [],
+            drag: [],
+            gravity: []
+        };
+        const MAX_HISTORY = 500;
+
+        // ==================== CANVAS & RENDERING ====================
+        
+        const canvas = document.getElementById('simulatorCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let cameraY = 0;
+        let cameraVelY = 0;
+
+        // Moving stars system
+        const stars = [];
+        const NUM_STARS = 150;
+        
+        function initStars() {
+            stars.length = 0;
+            for (let i = 0; i < NUM_STARS; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height * 3, // Spread over larger vertical range
+                    size: Math.random() * 2 + 0.5,
+                    speed: Math.random() * 0.15 + 0.05, // Parallax speed factor
+                    brightness: Math.random() * 0.5 + 0.5
+                });
+            }
+        }
+
+        function updateStars() {
+            const rocketScreenVel = rocket.state.velocity * 0.5; // Convert to screen units
+            
+            stars.forEach(star => {
+                // Move star down relative to rocket's upward motion
+                star.y += rocketScreenVel * star.speed * 0.016; // Slower than rocket
+                
+                // Wrap around
+                if (star.y > canvas.height) {
+                    star.y = 0;
+                    star.x = Math.random() * canvas.width;
+                } else if (star.y < 0) {
+                    star.y = canvas.height;
+                    star.x = Math.random() * canvas.width;
+                }
+            });
+        }
+
+        function drawStars() {
+            stars.forEach(star => {
+                ctx.fillStyle = `rgba(255, 255, 255, ${star.brightness})`;
+                ctx.fillRect(star.x, star.y, star.size, star.size);
+            });
+        }
+
+        function drawAtmosphere() {
+            const altitude = cameraY;
+            
+            // Define atmospheric layers with colors
+            // Layer structure: [height threshold, color]
+            const layers = [
+                { height: 0, color: { r: 135, g: 206, b: 250 } },      // Light blue (troposphere)
+                { height: 10000, color: { r: 70, g: 130, b: 220 } },   // Medium blue
+                { height: 20000, color: { r: 40, g: 60, b: 140 } },    // Dark blue (stratosphere)
+                { height: 40000, color: { r: 30, g: 20, b: 80 } },     // Purple
+                { height: 60000, color: { r: 15, g: 10, b: 40 } },     // Dark purple (mesosphere)
+                { height: 80000, color: { r: 5, g: 5, b: 20 } },       // Near black
+                { height: 100000, color: { r: 0, g: 5, b: 16 } }       // Space black
+            ];
+            
+            // Find which layer we're in and interpolate
+            let lowerLayer = layers[0];
+            let upperLayer = layers[1];
+            
+            for (let i = 0; i < layers.length - 1; i++) {
+                if (altitude >= layers[i].height && altitude < layers[i + 1].height) {
+                    lowerLayer = layers[i];
+                    upperLayer = layers[i + 1];
+                    break;
+                } else if (altitude >= layers[layers.length - 1].height) {
+                    lowerLayer = layers[layers.length - 1];
+                    upperLayer = layers[layers.length - 1];
+                    break;
+                }
+            }
+            
+            // Interpolate between layers
+            const layerRange = upperLayer.height - lowerLayer.height;
+            const progress = layerRange > 0 ? (altitude - lowerLayer.height) / layerRange : 0;
+            
+            const r = Math.floor(lowerLayer.color.r + (upperLayer.color.r - lowerLayer.color.r) * progress);
+            const g = Math.floor(lowerLayer.color.g + (upperLayer.color.g - lowerLayer.color.g) * progress);
+            const b = Math.floor(lowerLayer.color.b + (upperLayer.color.b - lowerLayer.color.b) * progress);
+            
+            // Create gradient from top to bottom of screen
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            
+            // Darker at top, lighter at bottom (simulating looking up vs down)
+            const topColor = `rgb(${Math.floor(r * 0.6)}, ${Math.floor(g * 0.6)}, ${Math.floor(b * 0.6)})`;
+            const bottomColor = `rgb(${r}, ${g}, ${b})`;
+            
+            gradient.addColorStop(0, topColor);
+            gradient.addColorStop(1, bottomColor);
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        
+        function drawCloudsAndAtmosphericDetails() {
+            const scale = 0.2; // Match main scale - perfect viewing speed
+            const baseY = canvas.height - 50;
+            
+            // Draw some clouds in troposphere (0-12km)
+            if (cameraY < 15000) {
+                const cloudOpacity = Math.max(0, 0.5 * (1 - cameraY / 15000));
+                
+                // Multiple cloud layers
+                const cloudLayers = [
+                    { alt: 1500, clouds: [{x: 150, w: 90, h: 45}, {x: 500, w: 110, h: 55}, {x: 650, w: 80, h: 40}] },
+                    { alt: 3000, clouds: [{x: 250, w: 100, h: 50}, {x: 450, w: 85, h: 42}] },
+                    { alt: 5000, clouds: [{x: 100, w: 95, h: 48}, {x: 600, w: 105, h: 52}, {x: 350, w: 75, h: 38}] },
+                    { alt: 7500, clouds: [{x: 200, w: 88, h: 44}, {x: 520, w: 92, h: 46}] },
+                    { alt: 10000, clouds: [{x: 300, w: 100, h: 50}, {x: 550, w: 85, h: 43}] }
+                ];
+                
+                cloudLayers.forEach(layer => {
+                    const cloudY = baseY - (layer.alt - cameraY) * scale;
+                    if (cloudY > -100 && cloudY < canvas.height + 100) {
+                        layer.clouds.forEach(cloud => {
+                            drawCloud(cloud.x, cloudY, cloud.w, cloud.h, cloudOpacity * (1 - Math.abs(layer.alt - cameraY) / 15000));
+                        });
+                    }
+                });
+            }
+            
+            // Draw airliners cruising at typical altitude (10-12km)
+            if (cameraY > 8000 && cameraY < 15000) {
+                const airlinerAlt = 11000;
+                const airlinerY = baseY - (airlinerAlt - cameraY) * scale;
+                if (airlinerY > 0 && airlinerY < canvas.height) {
+                    drawAirliner(200, airlinerY, 0.3);
+                    drawAirliner(550, airlinerY + 20, 0.25);
+                }
+            }
+            
+            // Draw meteor effect in upper atmosphere (70-100km)
+            if (cameraY > 60000 && cameraY < 110000) {
+                const meteorAlt = 85000;
+                const meteorY = baseY - (meteorAlt - cameraY) * scale;
+                if (meteorY > 0 && meteorY < canvas.height) {
+                    drawMeteor(650, meteorY);
+                }
+            }
+            
+            // Add aurora effect in thermosphere (100-200km)
+            if (cameraY > 90000 && cameraY < 220000) {
+                drawAurora(cameraY);
+            }
+        }
+        
+        function drawCloud(x, y, width, height, opacity) {
+            if (opacity < 0.05) return;
+            ctx.fillStyle = `rgba(255, 255, 255, ${opacity})`;
+            
+            // Draw cloud as overlapping circles
+            const circles = [
+                { x: x, y: y, r: height * 0.6 },
+                { x: x + width * 0.3, y: y - height * 0.2, r: height * 0.7 },
+                { x: x + width * 0.6, y: y, r: height * 0.55 },
+                { x: x + width * 0.3, y: y + height * 0.2, r: height * 0.5 }
+            ];
+            
+            ctx.beginPath();
+            circles.forEach(c => {
+                ctx.moveTo(c.x + c.r, c.y);
+                ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+            });
+            ctx.fill();
+        }
+        
+        function drawAirliner(x, y, opacity) {
+            ctx.fillStyle = `rgba(200, 200, 200, ${opacity})`;
+            // Simple airliner shape
+            // Fuselage
+            ctx.fillRect(x, y - 2, 30, 4);
+            // Wings
+            ctx.fillRect(x + 10, y - 8, 10, 16);
+            // Tail
+            ctx.fillRect(x + 28, y - 6, 4, 8);
+            
+            // Contrail
+            ctx.fillStyle = `rgba(255, 255, 255, ${opacity * 0.3})`;
+            ctx.fillRect(x - 40, y - 1, 40, 2);
+        }
+        
+        function drawMeteor(x, y) {
+            // Meteor streak
+            const gradient = ctx.createLinearGradient(x, y, x + 60, y + 60);
+            gradient.addColorStop(0, 'rgba(255, 150, 50, 0.8)');
+            gradient.addColorStop(0.5, 'rgba(255, 200, 100, 0.4)');
+            gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            
+            ctx.strokeStyle = gradient;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + 60, y + 60);
+            ctx.stroke();
+            
+            // Meteor head
+            ctx.fillStyle = 'rgba(255, 200, 100, 0.9)';
+            ctx.beginPath();
+            ctx.arc(x, y, 4, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        
+        function drawAurora(altitude) {
+            const auroraOpacity = Math.min(0.4, Math.max(0, (altitude - 90000) / 50000));
+            if (auroraOpacity < 0.05) return;
+            
+            // Draw wavy aurora at top of screen
+            const gradient = ctx.createLinearGradient(0, 0, 0, 150);
+            gradient.addColorStop(0, `rgba(100, 255, 150, ${auroraOpacity})`);
+            gradient.addColorStop(0.5, `rgba(150, 100, 255, ${auroraOpacity * 0.6})`);
+            gradient.addColorStop(1, 'rgba(100, 255, 150, 0)');
+            
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            
+            // Create wavy pattern
+            for (let x = 0; x <= canvas.width; x += 20) {
+                const wave = Math.sin(x * 0.02 + Date.now() * 0.001) * 30;
+                ctx.lineTo(x, wave + 50);
+            }
+            
+            ctx.lineTo(canvas.width, 0);
+            ctx.closePath();
+            ctx.fill();
+        }
+        
+        function drawAtmosphericBoundaries() {
+            const scale = 0.2; // Match main scale - perfect viewing speed
+            const baseY = canvas.height - 50;
+            
+            // Define atmospheric boundaries with labels
+            const boundaries = [
+                { altitude: 11000, label: 'TROPOPAUSE', color: '#64C8FF', desc: '11 km' },
+                { altitude: 20000, label: 'OZONE LAYER', color: '#9696FF', desc: '20 km' },
+                { altitude: 50000, label: 'STRATOPAUSE', color: '#B478FF', desc: '50 km' },
+                { altitude: 85000, label: 'MESOPAUSE', color: '#C864C8', desc: '85 km' },
+                { altitude: 100000, label: 'KÁRMÁN LINE', color: '#00FF88', desc: 'SPACE', isKarman: true },
+                { altitude: 160000, label: 'THERMOSPHERE', color: '#FFC864', desc: '160 km' }
+            ];
+            
+            boundaries.forEach(boundary => {
+                const screenY = baseY - (boundary.altitude - cameraY) * scale;
+                
+                // Only draw if visible on screen (with some margin)
+                if (screenY >= -100 && screenY <= canvas.height + 100) {
+                    // Draw boundary line
+                    ctx.strokeStyle = boundary.color;
+                    ctx.lineWidth = boundary.isKarman ? 4 : 2;
+                    ctx.setLineDash(boundary.isKarman ? [] : [15, 10]);
+                    ctx.beginPath();
+                    ctx.moveTo(0, screenY);
+                    ctx.lineTo(canvas.width, screenY);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    
+                    // Draw label on RIGHT side with solid background
+                    const labelFont = boundary.isKarman ? 'bold 20px Courier New' : 'bold 16px Courier New';
+                    ctx.font = labelFont;
+                    const labelWidth = ctx.measureText(boundary.label).width;
+                    const descWidth = ctx.measureText(boundary.desc).width;
+                    const maxWidth = Math.max(labelWidth, descWidth);
+                    const padding = 10;
+                    const boxWidth = maxWidth + padding * 2;
+                    const boxHeight = boundary.isKarman ? 60 : 50;
+                    const boxX = canvas.width - boxWidth - 15;
+                    const boxY = screenY - boxHeight / 2;
+                    
+                    // Solid black background
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.9)';
+                    ctx.fillRect(boxX, boxY, boxWidth, boxHeight);
+                    
+                    // Border in boundary color
+                    ctx.strokeStyle = boundary.color;
+                    ctx.lineWidth = boundary.isKarman ? 3 : 2;
+                    ctx.strokeRect(boxX, boxY, boxWidth, boxHeight);
+                    
+                    // Label text
+                    ctx.shadowColor = 'black';
+                    ctx.shadowBlur = 6;
+                    ctx.fillStyle = boundary.color;
+                    ctx.font = labelFont;
+                    ctx.textAlign = 'center';
+                    ctx.fillText(boundary.label, boxX + boxWidth / 2, boxY + (boundary.isKarman ? 22 : 20));
+                    
+                    // Description text
+                    ctx.font = boundary.isKarman ? 'bold 16px Courier New' : '14px Courier New';
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillText(boundary.desc, boxX + boxWidth / 2, boxY + (boundary.isKarman ? 42 : 38));
+                    ctx.shadowBlur = 0;
+                    ctx.textAlign = 'left';
+                }
+            });
+        }
+        
+        function drawSimulation() {
+            // Draw atmospheric layers based on camera altitude
+            drawAtmosphere();
+
+            // Draw moving stars (more visible at higher altitudes)
+            const starOpacity = Math.min(1.0, Math.max(0.2, (cameraY - 20000) / 30000));
+            ctx.globalAlpha = starOpacity;
+            drawStars();
+            ctx.globalAlpha = 1.0;
+
+            // Draw altitude markers
+            // Perfect viewing speed - readable labels, visible progress
+            const scale = 0.2; // Halved again from 0.4 for perfect comfort
+            const baseY = canvas.height - 50;
+
+            // Smooth camera follow
+            const targetCameraY = rocket.state.altitude;
+            const cameraDiff = targetCameraY - cameraY;
+            cameraVelY += cameraDiff * 0.05;
+            cameraVelY *= 0.85; // Damping
+            cameraY += cameraVelY;
+
+            // Draw altitude grid - every 5km
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.lineWidth = 1;
+            const gridInterval = 5000; // 5km intervals
+            const startAlt = Math.floor((cameraY - canvas.height / scale) / gridInterval) * gridInterval;
+            const endAlt = Math.ceil((cameraY + canvas.height / scale) / gridInterval) * gridInterval;
+
+            for (let alt = startAlt; alt <= endAlt; alt += gridInterval) {
+                const screenY = baseY - (alt - cameraY) * scale;
+                if (screenY >= 0 && screenY <= canvas.height) {
+                    // Draw line
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                    ctx.lineWidth = 2;
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(0, screenY);
+                    ctx.lineTo(canvas.width, screenY);
+                    ctx.stroke();
+
+                    // Label every 5km with strong background
+                    const labelText = `${(alt/1000).toFixed(0)} km`;
+                    ctx.font = 'bold 18px Courier New';
+                    const textWidth = ctx.measureText(labelText).width;
+                    
+                    // Solid background for label
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+                    ctx.fillRect(8, screenY - 26, textWidth + 8, 24);
+                    
+                    // White text with shadow
+                    ctx.shadowColor = 'black';
+                    ctx.shadowBlur = 4;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillText(labelText, 12, screenY - 8);
+                    ctx.shadowBlur = 0;
+                }
+            }
+
+            // Draw ground
+            const groundY = baseY - (0 - cameraY) * scale;
+            if (groundY >= 0 && groundY <= canvas.height) {
+                ctx.fillStyle = '#444444';
+                ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+                ctx.strokeStyle = '#888888';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(0, groundY);
+                ctx.lineTo(canvas.width, groundY);
+                ctx.stroke();
+            }
+
+            // Draw atmospheric boundary labels
+            drawAtmosphericBoundaries();
+
+            // Draw clouds and atmospheric details
+            drawCloudsAndAtmosphericDetails();
+
+            // Draw rocket
+            const rocketScreenY = baseY - (rocket.state.altitude - cameraY) * scale;
+            const rocketX = canvas.width / 2;
+
+            // Speed lines when moving fast
+            if (rocket.state.velocity > 50) {
+                const speedLineCount = Math.min(20, Math.floor(rocket.state.velocity / 50));
+                const speedOpacity = Math.min(0.8, rocket.state.velocity / 1000);
+                
+                for (let i = 0; i < speedLineCount; i++) {
+                    const lineX = rocketX + (Math.random() - 0.5) * 100;
+                    const lineY = rocketScreenY + (Math.random() - 0.5) * 100;
+                    const lineLength = 20 + Math.random() * 40;
+                    
+                    ctx.strokeStyle = `rgba(255, 255, 255, ${speedOpacity * Math.random()})`;
+                    ctx.lineWidth = 1 + Math.random() * 2;
+                    ctx.beginPath();
+                    ctx.moveTo(lineX, lineY);
+                    ctx.lineTo(lineX, lineY + lineLength);
+                    ctx.stroke();
+                }
+            }
+
+            // Sonic boom effect at transonic speeds
+            if (rocket.telemetry.mach > 0.9 && rocket.telemetry.mach < 1.2 && rocket.state.altitude < 50000) {
+                const shockOpacity = Math.min(0.6, (1.2 - Math.abs(rocket.telemetry.mach - 1)) * 3);
+                const shockRadius = 60;
+                
+                const shockGradient = ctx.createRadialGradient(rocketX, rocketScreenY, 20, rocketX, rocketScreenY, shockRadius);
+                shockGradient.addColorStop(0, `rgba(255, 255, 255, ${shockOpacity})`);
+                shockGradient.addColorStop(0.7, `rgba(200, 230, 255, ${shockOpacity * 0.4})`);
+                shockGradient.addColorStop(1, 'rgba(200, 230, 255, 0)');
+                
+                ctx.fillStyle = shockGradient;
+                ctx.beginPath();
+                ctx.arc(rocketX, rocketScreenY, shockRadius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Atmospheric heating glow at high speeds
+            if (rocket.telemetry.q > 10000 && rocket.state.altitude < 80000) {
+                const heatOpacity = Math.min(0.5, rocket.telemetry.q / 50000);
+                const heatGradient = ctx.createRadialGradient(rocketX, rocketScreenY, 0, rocketX, rocketScreenY, 40);
+                heatGradient.addColorStop(0, `rgba(255, 150, 50, ${heatOpacity})`);
+                heatGradient.addColorStop(0.6, `rgba(255, 100, 0, ${heatOpacity * 0.5})`);
+                heatGradient.addColorStop(1, 'rgba(255, 100, 0, 0)');
+                
+                ctx.fillStyle = heatGradient;
+                ctx.beginPath();
+                ctx.arc(rocketX, rocketScreenY, 40, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Rocket body
+            ctx.fillStyle = rocket.status === 'CRASHED' || rocket.status === 'STRUCTURAL_FAILURE' ? '#ff4444' : '#ff3333';
+            ctx.fillRect(rocketX - 10, rocketScreenY - 40, 20, 40);
+            
+            // Nose cone
+            ctx.fillStyle = '#cccccc';
+            ctx.beginPath();
+            ctx.moveTo(rocketX - 10, rocketScreenY - 40);
+            ctx.lineTo(rocketX, rocketScreenY - 60);
+            ctx.lineTo(rocketX + 10, rocketScreenY - 40);
+            ctx.closePath();
+            ctx.fill();
+
+            // Fins
+            ctx.fillStyle = '#888888';
+            ctx.beginPath();
+            ctx.moveTo(rocketX - 10, rocketScreenY);
+            ctx.lineTo(rocketX - 20, rocketScreenY + 10);
+            ctx.lineTo(rocketX - 10, rocketScreenY + 10);
+            ctx.closePath();
+            ctx.fill();
+            
+            ctx.beginPath();
+            ctx.moveTo(rocketX + 10, rocketScreenY);
+            ctx.lineTo(rocketX + 20, rocketScreenY + 10);
+            ctx.lineTo(rocketX + 10, rocketScreenY + 10);
+            ctx.closePath();
+            ctx.fill();
+
+            // Flame
+            if (rocket.currentThrottle > 0.01 && rocket.status !== 'CRASHED' && rocket.status !== 'STRUCTURAL_FAILURE') {
+                const flameLength = 30 * rocket.currentThrottle;
+                const flameWidth = 8 + 7 * rocket.currentThrottle;
+                
+                ctx.fillStyle = '#ffaa00';
+                ctx.beginPath();
+                ctx.moveTo(rocketX - flameWidth, rocketScreenY);
+                ctx.lineTo(rocketX + flameWidth, rocketScreenY);
+                ctx.lineTo(rocketX, rocketScreenY + flameLength);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#ffff00';
+                ctx.beginPath();
+                ctx.moveTo(rocketX - flameWidth/2, rocketScreenY);
+                ctx.lineTo(rocketX + flameWidth/2, rocketScreenY);
+                ctx.lineTo(rocketX, rocketScreenY + flameLength * 0.7);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Status messages
+            if (rocket.status === 'STRUCTURAL_FAILURE') {
+                ctx.fillStyle = '#ff4444';
+                ctx.font = 'bold 30px Courier New';
+                ctx.textAlign = 'center';
+                ctx.fillText('VEHICLE DISINTEGRATED', canvas.width / 2, canvas.height / 2);
+            } else if (rocket.status === 'CRASHED') {
+                ctx.fillStyle = '#ff4444';
+                ctx.font = 'bold 30px Courier New';
+                ctx.textAlign = 'center';
+                ctx.fillText('CRASHED', canvas.width / 2, canvas.height / 2);
+            }
+        }
+
+        // ==================== TELEMETRY UPDATE ====================
+        
+        function updateTelemetry() {
+            const state = rocket.getState();
+            const tel = rocket.getTelemetry();
+
+            document.getElementById('telAltitude').textContent = state.altitude.toFixed(2) + ' m';
+            document.getElementById('telVelocity').textContent = state.velocity.toFixed(2) + ' m/s';
+            document.getElementById('telMass').textContent = state.mass.toFixed(2) + ' kg';
+            document.getElementById('telThrottle').textContent = (rocket.currentThrottle * 100).toFixed(1) + '%';
+            document.getElementById('telMach').textContent = tel.mach.toFixed(3);
+            document.getElementById('telQ').textContent = tel.q.toFixed(0) + ' Pa';
+            document.getElementById('telDrag').textContent = tel.drag.toFixed(0) + ' N';
+            document.getElementById('telThrust').textContent = tel.thrust.toFixed(0) + ' N';
+            document.getElementById('telGravity').textContent = tel.gravity.toFixed(0) + ' N';
+            document.getElementById('telDensity').textContent = tel.density.toFixed(4) + ' kg/m³';
+            document.getElementById('telPressure').textContent = tel.pressure.toFixed(0) + ' Pa';
+            document.getElementById('telTime').textContent = rocket.simTime.toFixed(1) + ' s';
+
+            // Update status indicator
+            const statusEl = document.getElementById('statusIndicator');
+            statusEl.textContent = rocket.status;
+            statusEl.className = 'status-indicator status-' + rocket.status.toLowerCase().replace('_', '-');
+
+            // Update history
+            history.time.push(rocket.simTime);
+            history.altitude.push(state.altitude);
+            history.velocity.push(state.velocity);
+            history.mass.push(state.mass);
+            history.q.push(tel.q);
+            history.mach.push(tel.mach);
+            history.thrust.push(tel.thrust);
+            history.drag.push(tel.drag);
+            history.gravity.push(tel.gravity);
+
+            if (history.time.length > MAX_HISTORY) {
+                history.time.shift();
+                history.altitude.shift();
+                history.velocity.shift();
+                history.mass.shift();
+                history.q.shift();
+                history.mach.shift();
+                history.thrust.shift();
+                history.drag.shift();
+                history.gravity.shift();
+            }
+        }
+
+        // ==================== GRAPH CATEGORY SWITCHING ====================
+        
+        let currentGraphCategory = 'motion';
+
+        function switchGraphCategory(category) {
+            currentGraphCategory = category;
+            
+            // Update button states
+            document.querySelectorAll('.graph-category-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.textContent.toLowerCase().includes(category)) {
+                    btn.classList.add('active');
+                }
+            });
+            
+            // Reinitialize graphs for new category
+            initializeGraphs();
+        }
+
+        function initializeGraphs() {
+            const container = document.getElementById('graphsContainer');
+            container.innerHTML = '';
+            
+            const graphConfigs = {
+                motion: [
+                    { type: 'altitude', title: 'Altitude vs Time' },
+                    { type: 'velocity', title: 'Velocity vs Time' }
+                ],
+                environment: [
+                    { type: 'q', title: 'Dynamic Pressure (Q) vs Time' },
+                    { type: 'mach', title: 'Mach Number vs Time' }
+                ],
+                dynamics: [
+                    { type: 'forces', title: 'Forces (Thrust/Drag/Gravity)' },
+                    { type: 'mass', title: 'Mass vs Time' }
+                ]
+            };
+            
+            const graphs = graphConfigs[currentGraphCategory] || graphConfigs.motion;
+            
+            // Create graph grid
+            const gridDiv = document.createElement('div');
+            gridDiv.style.display = 'grid';
+            gridDiv.style.gridTemplateColumns = '1fr 1fr';
+            gridDiv.style.gap = '15px';
+            
+            graphs.forEach(config => {
+                const graphDiv = document.createElement('div');
+                graphDiv.className = 'graph-container';
+                graphDiv.style.marginBottom = '0';
+                
+                const title = document.createElement('h4');
+                title.textContent = config.title;
+                title.style.color = '#00ccff';
+                title.style.fontSize = '0.9rem';
+                title.style.marginBottom = '5px';
+                
+                const canvas = document.createElement('canvas');
+                canvas.className = 'graph-canvas';
+                canvas.width = 380;
+                canvas.height = 280;
+                canvas.dataset.type = config.type;
+                
+                graphDiv.appendChild(title);
+                graphDiv.appendChild(canvas);
+                gridDiv.appendChild(graphDiv);
+            });
+            
+            container.appendChild(gridDiv);
+        }
+
+        // ==================== GRAPHS ====================
+        
+        function updateGraphs() {
+            const canvases = document.querySelectorAll('.graph-canvas');
+            canvases.forEach(canvas => {
+                const type = canvas.dataset.type;
+                drawGraph(canvas, type);
+            });
+        }
+
+        function drawGraph(canvas, type) {
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width;
+            const height = canvas.height;
+            const padding = 30;
+
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            ctx.fillRect(0, 0, width, height);
+
+            if (history.time.length < 2) return;
+
+            let data, label, color;
+            let multiLine = false;
+            let datasets = [];
+            
+            switch(type) {
+                case 'altitude':
+                    data = history.altitude;
+                    label = 'Altitude (m)';
+                    color = '#00ff88';
+                    break;
+                case 'velocity':
+                    data = history.velocity;
+                    label = 'Velocity (m/s)';
+                    color = '#00ffff';
+                    break;
+                case 'q':
+                    data = history.q;
+                    label = 'Dynamic Pressure (Pa)';
+                    color = '#ffaa00';
+                    break;
+                case 'mach':
+                    data = history.mach;
+                    label = 'Mach Number';
+                    color = '#ff44ff';
+                    break;
+                case 'forces':
+                    multiLine = true;
+                    datasets = [
+                        { data: history.thrust, label: 'Thrust (N)', color: '#00ff88' },
+                        { data: history.drag, label: 'Drag (N)', color: '#ffaa00' },
+                        { data: history.gravity, label: 'Gravity (N)', color: '#ff4444' }
+                    ];
+                    break;
+                case 'mass':
+                    data = history.mass;
+                    label = 'Mass (kg)';
+                    color = '#00ccff';
+                    break;
+            }
+
+            if (multiLine) {
+                // Draw multi-line graph (forces)
+                const allValues = datasets.flatMap(d => d.data);
+                const minVal = Math.min(...allValues);
+                const maxVal = Math.max(...allValues);
+                const range = maxVal - minVal || 1;
+                
+                // Draw dotted zero line if zero is in range
+                if (minVal <= 0 && maxVal >= 0) {
+                    const zeroY = height - padding - ((0 - minVal) / range) * (height - 2 * padding);
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([5, 5]);
+                    ctx.beginPath();
+                    ctx.moveTo(padding, zeroY);
+                    ctx.lineTo(width - padding, zeroY);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+                
+                datasets.forEach(dataset => {
+                    ctx.strokeStyle = dataset.color;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    
+                    for (let i = 0; i < dataset.data.length; i++) {
+                        const x = padding + (i / (dataset.data.length - 1)) * (width - 2 * padding);
+                        const y = height - padding - ((dataset.data[i] - minVal) / range) * (height - 2 * padding);
+                        
+                        if (i === 0) ctx.moveTo(x, y);
+                        else ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+                });
+                
+                // Draw legend for forces
+                ctx.font = '10px monospace';
+                let legendY = 15;
+                datasets.forEach(dataset => {
+                    ctx.fillStyle = dataset.color;
+                    ctx.fillText(dataset.label, padding + 5, legendY);
+                    legendY += 12;
+                });
+                
+                return; // Skip single-line drawing below
+            }
+
+            const minVal = Math.min(...data);
+            const maxVal = Math.max(...data);
+            const range = maxVal - minVal || 1;
+
+            // Draw dotted zero line if zero is in range
+            if (minVal <= 0 && maxVal >= 0) {
+                const zeroY = height - padding - ((0 - minVal) / range) * (height - 2 * padding);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.moveTo(padding, zeroY);
+                ctx.lineTo(width - padding, zeroY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+
+            for (let i = 0; i < data.length; i++) {
+                const x = padding + (i / (data.length - 1)) * (width - 2 * padding);
+                const y = height - padding - ((data[i] - minVal) / range) * (height - 2 * padding);
+                
+                if (i === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            }
+            ctx.stroke();
+
+            // Labels
+            ctx.fillStyle = color;
+            ctx.font = '10px Courier New';
+            ctx.fillText(label, 5, 12);
+            ctx.fillText(maxVal.toFixed(0), 5, padding + 10);
+            ctx.fillText(minVal.toFixed(0), 5, height - padding + 5);
+        }
+
+        // ==================== MAIN LOOP ====================
+        
+        function gameLoop() {
+            const currentTime = performance.now();
+            const frameTime = (currentTime - lastTime) / 1000;
+            lastTime = currentTime;
+
+            if (!isPaused) {
+                accumulator += frameTime;
+
+                while (accumulator >= dt) {
+                    rocket.update(dt, targetThrottle);
+                    accumulator -= dt;
+                }
+
+                updateStars();
+                updateTelemetry();
+                updateGraphs();
+                checkFlightEnd();
+            }
+
+            drawSimulation();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==================== CONTROLS ====================
+        
+        function loadPreset(presetName) {
+            const preset = PRESETS[presetName];
+            document.getElementById('maxThrust').value = preset.maxThrust;
+            document.getElementById('nozzleArea').value = preset.nozzleArea;
+            document.getElementById('massFlowRate').value = preset.massFlowRate;
+            document.getElementById('spoolUpTime').value = preset.spoolUpTime;
+            document.getElementById('tailOffTime').value = preset.tailOffTime;
+            document.getElementById('dragCoeff').value = preset.dragCoeff;
+            document.getElementById('crossArea').value = preset.crossArea;
+            document.getElementById('dryMass').value = preset.dryMass;
+            document.getElementById('fuelMass').value = preset.fuelMass;
+            document.getElementById('maxQ').value = preset.maxQ;
+            document.getElementById('maxG').value = preset.maxG;
+        }
+
+        function getParamsFromUI() {
+            return {
+                maxThrust: parseFloat(document.getElementById('maxThrust').value),
+                nozzleArea: parseFloat(document.getElementById('nozzleArea').value),
+                massFlowRate: parseFloat(document.getElementById('massFlowRate').value),
+                spoolUpTime: parseFloat(document.getElementById('spoolUpTime').value),
+                tailOffTime: parseFloat(document.getElementById('tailOffTime').value),
+                dragCoeff: parseFloat(document.getElementById('dragCoeff').value),
+                crossArea: parseFloat(document.getElementById('crossArea').value),
+                dryMass: parseFloat(document.getElementById('dryMass').value),
+                fuelMass: parseFloat(document.getElementById('fuelMass').value),
+                maxQ: parseFloat(document.getElementById('maxQ').value),
+                maxG: parseFloat(document.getElementById('maxG').value)
+            };
+        }
+
+        function resetSimulation() {
+            const params = getParamsFromUI();
+            rocket = new Rocket(params);
+            targetThrottle = 0.0;
+            cameraY = 0;
+            cameraVelY = 0;
+            flightEnded = false;
+            history.time.length = 0;
+            history.altitude.length = 0;
+            history.velocity.length = 0;
+            history.mass.length = 0;
+            history.q.length = 0;
+            history.mach.length = 0;
+            history.thrust.length = 0;
+            history.drag.length = 0;
+            history.gravity.length = 0;
+            initStars();
+            updateThrottleUI();
+        }
+
+        function setThrottle(value) {
+            targetThrottle = Math.max(0, Math.min(1, value));
+            updateThrottleUI();
+        }
+
+        function updateThrottleUI() {
+            const fillEl = document.getElementById('throttleFill');
+            const valueEl = document.getElementById('throttleValue');
+            const percent = targetThrottle * 100;
+            fillEl.style.width = percent + '%';
+            valueEl.textContent = percent.toFixed(0) + '%';
+        }
+
+        function togglePause() {
+            isPaused = !isPaused;
+            document.getElementById('pauseBtn').textContent = isPaused ? '▶️ Resume' : '⏸️ Pause';
+        }
+
+        // ==================== AUTO SIMULATE ====================
+        
+        function autoSimulate() {
+            // Get duration mode
+            const durationMode = document.getElementById('autoSimDuration').value;
+            let maxSimTime;
+            let stopOnCrash = true;
+            
+            if (durationMode === 'crash') {
+                maxSimTime = 10000; // Very long timeout, will stop on crash
+                stopOnCrash = true;
+            } else if (durationMode === '1000') {
+                maxSimTime = 1000;
+                stopOnCrash = false;
+            } else { // custom
+                maxSimTime = parseFloat(document.getElementById('customDuration').value);
+                stopOnCrash = false;
+            }
+            
+            // Reset and create new rocket
+            const params = getParamsFromUI();
+            const simRocket = new Rocket(params);
+            
+            // Full throttle simulation
+            const simDt = 0.01;
+            let simTime = 0;
+            let recordInterval = 0.1; // Record every 0.1s
+            let nextRecord = 0;
+            
+            const fullHistory = {
+                time: [],
+                altitude: [],
+                velocity: [],
+                mass: [],
+                q: [],
+                mach: [],
+                thrust: [],
+                drag: [],
+                gravity: []
+            };
+            
+            console.log(`Starting auto-simulation for ${maxSimTime}s (stop on crash: ${stopOnCrash})`);
+            console.log('Initial mass:', simRocket.state.mass, 'Dry mass:', params.dryMass);
+            
+            // Run simulation until crash or timeout
+            while (simTime < maxSimTime) {
+                // Full throttle until fuel runs out, then coast
+                const hasFuel = simRocket.state.mass > params.dryMass + 0.1;
+                const inputThrottle = hasFuel ? 1.0 : 0.0;
+                
+                // Update with 100% throttle command
+                simRocket.update(simDt, inputThrottle);
+                simTime += simDt;
+                
+                // Record at intervals
+                if (simTime >= nextRecord) {
+                    const state = simRocket.getState();
+                    const tel = simRocket.getTelemetry();
+                    fullHistory.time.push(simTime);
+                    fullHistory.altitude.push(state.altitude);
+                    fullHistory.velocity.push(state.velocity);
+                    fullHistory.mass.push(state.mass);
+                    fullHistory.q.push(tel.q);
+                    fullHistory.mach.push(tel.mach);
+                    fullHistory.thrust.push(tel.thrust);
+                    fullHistory.drag.push(tel.drag);
+                    fullHistory.gravity.push(tel.gravity);
+                    nextRecord += recordInterval;
+                    
+                    // Debug first few records
+                    if (fullHistory.time.length <= 5) {
+                        console.log(`t=${simTime.toFixed(2)}s: alt=${state.altitude.toFixed(1)}m, vel=${state.velocity.toFixed(1)}m/s, throttle=${simRocket.currentThrottle.toFixed(2)}, thrust=${tel.thrust.toFixed(0)}N`);
+                    }
+                }
+                
+                // Stop if crashed or structural failure (if mode is crash)
+                if (stopOnCrash && (simRocket.status === 'CRASHED' || simRocket.status === 'STRUCTURAL_FAILURE')) {
+                    console.log(`Simulation ended: ${simRocket.status} at ${simTime.toFixed(1)}s`);
+                    break;
+                }
+                
+                // Stop if back on ground with low velocity (after having launched) and in crash mode
+                if (stopOnCrash && simTime > 5 && simRocket.state.altitude <= 0.1 && Math.abs(simRocket.state.velocity) < 1.0) {
+                    console.log(`Landed at ${simTime.toFixed(1)}s`);
+                    break;
+                }
+                
+                // Safety timeout for infinite loops
+                if (fullHistory.time.length > 100000) {
+                    console.log('Safety timeout - too many data points');
+                    break;
+                }
+            }
+            
+            console.log(`Simulation complete. Records: ${fullHistory.time.length}, Apogee: ${simRocket.maxAltitude.toFixed(0)}m, Burn: ${simRocket.burnTime.toFixed(1)}s`);
+            console.log(`Final state: alt=${simRocket.state.altitude.toFixed(1)}m, vel=${simRocket.state.velocity.toFixed(1)}m/s, mass=${simRocket.state.mass.toFixed(0)}kg`);
+            
+            showFlightSummary(simRocket, fullHistory, params);
+        }
+
+        function showFlightSummary(simRocket, fullHistory, params) {
+            const modal = document.getElementById('flightSummaryModal');
+            const statsContainer = document.getElementById('summaryStats');
+            const graphsContainer = document.getElementById('modalGraphs');
+            
+            // Calculate statistics
+            const apogee = simRocket.maxAltitude || 0;
+            const burnTime = simRocket.burnTime || 0;
+            const totalTime = simRocket.simTime || 0;
+            
+            // Find time to apogee
+            let timeToApogee = 0;
+            for (let i = 0; i < fullHistory.altitude.length; i++) {
+                if (fullHistory.altitude[i] >= apogee - 1) {
+                    timeToApogee = fullHistory.time[i];
+                    break;
+                }
+            }
+            
+            // Calculate ISP (Isp = thrust / (mass_flow * g0))
+            const avgThrust = params.maxThrust * 0.85; // Approximate average with atmospheric losses
+            const isp = avgThrust / (params.massFlowRate * Environment.G0);
+            
+            // Max velocity
+            const maxVelocity = Math.max(...fullHistory.velocity);
+            
+            // Max Q
+            const maxQ = Math.max(...fullHistory.q);
+            
+            // Max Mach
+            const maxMach = Math.max(...fullHistory.mach);
+            
+            // Impact velocity (final velocity)
+            const impactVelocity = Math.abs(fullHistory.velocity[fullHistory.velocity.length - 1]);
+            
+            // Flight outcome
+            let outcome = 'Completed';
+            if (simRocket.status === 'CRASHED') outcome = 'Crashed';
+            if (simRocket.status === 'STRUCTURAL_FAILURE') outcome = 'Structural Failure';
+            
+            // Build summary cards
+            statsContainer.innerHTML = `
+                <div class="summary-card">
+                    <div class="label">Apogee</div>
+                    <div class="value">${apogee.toFixed(0)}</div>
+                    <div class="unit">meters</div>
+                </div>
+                <div class="summary-card">
+                    <div class="label">Burn Time</div>
+                    <div class="value">${burnTime.toFixed(1)}</div>
+                    <div class="unit">seconds</div>
+                </div>
+                <div class="summary-card">
+                    <div class="label">Time to Apogee</div>
+                    <div class="value">${timeToApogee.toFixed(1)}</div>
+                    <div class="unit">seconds</div>
+                </div>
+                <div class="summary-card">
+                    <div class="label">Total Flight Time</div>
+                    <div class="value">${totalTime.toFixed(1)}</div>
+                    <div class="unit">seconds</div>
+                </div>
+                <div class="summary-card">
+                    <div class="label">Specific Impulse (Isp)</div>
+                    <div class="value">${isp.toFixed(0)}</div>
+                    <div class="unit">seconds</div>
+                </div>
+                <div class="summary-card">
+                    <div class="label">Max Velocity</div>
+                    <div class="value">${maxVelocity.toFixed(0)}</div>
+                    <div class="unit">m/s</div>
+                </div>
+                <div class="summary-card">
+                    <div class="label">Max Q</div>
+                    <div class="value">${maxQ.toFixed(0)}</div>
+                    <div class="unit">Pa</div>
+                </div>
+                <div class="summary-card">
+                    <div class="label">Max Mach</div>
+                    <div class="value">${maxMach.toFixed(2)}</div>
+                    <div class="unit"></div>
+                </div>
+                <div class="summary-card">
+                    <div class="label">Impact Velocity</div>
+                    <div class="value">${impactVelocity.toFixed(1)}</div>
+                    <div class="unit">m/s</div>
+                </div>
+                <div class="summary-card" style="grid-column: span 2;">
+                    <div class="label">Flight Outcome</div>
+                    <div class="value" style="color: ${outcome === 'Completed' ? '#00ff88' : '#ff4444'}">${outcome}</div>
+                </div>
+            `;
+            
+            // Draw graphs
+            graphsContainer.innerHTML = `
+                <div class="modal-graph">
+                    <canvas id="modalAltitudeGraph"></canvas>
+                </div>
+                <div class="modal-graph">
+                    <canvas id="modalVelocityGraph"></canvas>
+                </div>
+                <div class="modal-graph">
+                    <canvas id="modalForcesGraph"></canvas>
+                </div>
+                <div class="modal-graph">
+                    <canvas id="modalQGraph"></canvas>
+                </div>
+                <div class="modal-graph">
+                    <canvas id="modalMachGraph"></canvas>
+                </div>
+                <div class="modal-graph">
+                    <canvas id="modalMassGraph"></canvas>
+                </div>
+            `;
+            
+            // Draw each graph
+            setTimeout(() => {
+                drawModalGraph('modalAltitudeGraph', fullHistory.time, fullHistory.altitude, 'Altitude (m)', '#00ff88');
+                drawModalGraph('modalVelocityGraph', fullHistory.time, fullHistory.velocity, 'Velocity (m/s)', '#00ffff');
+                drawModalForcesGraph('modalForcesGraph', fullHistory.time, fullHistory.thrust, fullHistory.drag, fullHistory.gravity);
+                drawModalGraph('modalQGraph', fullHistory.time, fullHistory.q, 'Dynamic Pressure (Pa)', '#ffaa00');
+                drawModalGraph('modalMachGraph', fullHistory.time, fullHistory.mach, 'Mach Number', '#ff44ff');
+                drawModalGraph('modalMassGraph', fullHistory.time, fullHistory.mass, 'Mass (kg)', '#88ff00');
+            }, 50);
+            
+            modal.classList.add('active');
+        }
+
+        function drawModalGraph(canvasId, timeData, yData, label, color) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width = canvas.offsetWidth * 2; // High DPI
+            const height = canvas.height = canvas.offsetHeight * 2;
+            const padding = 60;
+            
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            ctx.fillRect(0, 0, width, height);
+            
+            if (timeData.length < 2) return;
+            
+            const minTime = Math.min(...timeData);
+            const maxTime = Math.max(...timeData);
+            const minY = Math.min(...yData);
+            const maxY = Math.max(...yData);
+            const rangeY = maxY - minY || 1;
+            const rangeTime = maxTime - minTime || 1;
+            
+            // Draw grid
+            ctx.strokeStyle = 'rgba(0, 255, 136, 0.1)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 5; i++) {
+                const y = padding + (i / 5) * (height - 2 * padding);
+                ctx.beginPath();
+                ctx.moveTo(padding, y);
+                ctx.lineTo(width - padding, y);
+                ctx.stroke();
+            }
+            
+            // Draw line
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            
+            for (let i = 0; i < timeData.length; i++) {
+                const x = padding + ((timeData[i] - minTime) / rangeTime) * (width - 2 * padding);
+                const y = height - padding - ((yData[i] - minY) / rangeY) * (height - 2 * padding);
+                
+                if (i === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            }
+            ctx.stroke();
+            
+            // Labels
+            ctx.fillStyle = color;
+            ctx.font = 'bold 24px Courier New';
+            ctx.fillText(label, padding, 35);
+            
+            ctx.font = '20px Courier New';
+            ctx.fillText(maxY.toFixed(0), 10, padding + 20);
+            ctx.fillText(minY.toFixed(0), 10, height - padding + 5);
+            ctx.fillText('0s', padding, height - padding + 25);
+            ctx.fillText(maxTime.toFixed(0) + 's', width - padding - 50, height - padding + 25);
+        }
+
+        function drawModalForcesGraph(canvasId, timeData, thrustData, dragData, gravityData) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width = canvas.offsetWidth * 2; // High DPI
+            const height = canvas.height = canvas.offsetHeight * 2;
+            const padding = 60;
+            
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            ctx.fillRect(0, 0, width, height);
+            
+            if (timeData.length < 2) return;
+            
+            const minTime = Math.min(...timeData);
+            const maxTime = Math.max(...timeData);
+            
+            // Find min/max across all three force arrays
+            const allForces = [...thrustData, ...dragData, ...gravityData];
+            const minY = Math.min(...allForces);
+            const maxY = Math.max(...allForces);
+            const rangeY = maxY - minY || 1;
+            const rangeTime = maxTime - minTime || 1;
+            
+            // Draw grid
+            ctx.strokeStyle = 'rgba(0, 255, 136, 0.1)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 5; i++) {
+                const y = padding + (i / 5) * (height - 2 * padding);
+                ctx.beginPath();
+                ctx.moveTo(padding, y);
+                ctx.lineTo(width - padding, y);
+                ctx.stroke();
+            }
+            
+            // Draw zero line
+            if (minY < 0 && maxY > 0) {
+                const zeroY = height - padding - ((0 - minY) / rangeY) * (height - 2 * padding);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(padding, zeroY);
+                ctx.lineTo(width - padding, zeroY);
+                ctx.stroke();
+            }
+            
+            // Draw thrust (green)
+            ctx.strokeStyle = '#00ff88';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            for (let i = 0; i < timeData.length; i++) {
+                const x = padding + ((timeData[i] - minTime) / rangeTime) * (width - 2 * padding);
+                const y = height - padding - ((thrustData[i] - minY) / rangeY) * (height - 2 * padding);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            
+            // Draw drag (orange)
+            ctx.strokeStyle = '#ffaa00';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            for (let i = 0; i < timeData.length; i++) {
+                const x = padding + ((timeData[i] - minTime) / rangeTime) * (width - 2 * padding);
+                const y = height - padding - ((dragData[i] - minY) / rangeY) * (height - 2 * padding);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            
+            // Draw gravity (red)
+            ctx.strokeStyle = '#ff4444';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            for (let i = 0; i < timeData.length; i++) {
+                const x = padding + ((timeData[i] - minTime) / rangeTime) * (width - 2 * padding);
+                const y = height - padding - ((gravityData[i] - minY) / rangeY) * (height - 2 * padding);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            
+            // Labels
+            ctx.font = 'bold 24px Courier New';
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText('Forces (N)', padding, 35);
+            
+            // Legend
+            const legendY = 55;
+            ctx.font = '18px Courier New';
+            ctx.fillStyle = '#00ff88';
+            ctx.fillText('Thrust', padding, legendY);
+            ctx.fillStyle = '#ffaa00';
+            ctx.fillText('Drag', padding + 120, legendY);
+            ctx.fillStyle = '#ff4444';
+            ctx.fillText('Gravity', padding + 220, legendY);
+            
+            // Axis labels
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '20px Courier New';
+            ctx.fillText(maxY.toFixed(0), 10, padding + 20);
+            ctx.fillText(minY.toFixed(0), 10, height - padding + 5);
+            ctx.fillText('0s', padding, height - padding + 25);
+            ctx.fillText(maxTime.toFixed(0) + 's', width - padding - 50, height - padding + 25);
+        }
+
+        function closeModal() {
+            document.getElementById('flightSummaryModal').classList.remove('active');
+        }
+
+        // Check if flight ended and show summary
+        let flightEnded = false;
+        function checkFlightEnd() {
+            if (flightEnded) return;
+            
+            if ((rocket.status === 'CRASHED' || rocket.status === 'STRUCTURAL_FAILURE') && 
+                rocket.simTime > 1.0) {
+                flightEnded = true;
+                
+                // Wait a moment then show summary
+                setTimeout(() => {
+                    const fullHistory = {
+                        time: [...history.time],
+                        altitude: [...history.altitude],
+                        velocity: [...history.velocity],
+                        mass: [...history.mass],
+                        q: [...history.q],
+                        mach: [...history.mach],
+                        thrust: [...history.thrust],
+                        drag: [...history.drag],
+                        gravity: [...history.gravity]
+                    };
+                    
+                    showFlightSummary(rocket, fullHistory, rocket.params);
+                }, 2000);
+            }
+        }
+
+
+        // ==================== EVENT LISTENERS ====================
+        
+        document.getElementById('presetSelect').addEventListener('change', (e) => {
+            loadPreset(e.target.value);
+            resetSimulation();
+        });
+
+        document.getElementById('throttleSlider').addEventListener('click', (e) => {
+            const rect = e.target.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const percent = x / rect.width;
+            setThrottle(percent);
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                setThrottle(1.0);
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                setThrottle(0.0);
+            }
+        });
+
+        // Initialize graphs with default category (motion)
+        initializeGraphs();
+
+        // Auto-simulate duration mode selector
+        document.getElementById('autoSimDuration').addEventListener('change', (e) => {
+            const customGroup = document.getElementById('customDurationGroup');
+            if (e.target.value === 'custom') {
+                customGroup.style.display = 'block';
+            } else {
+                customGroup.style.display = 'none';
+            }
+        });
+
+        // Navigation
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+                
+                btn.classList.add('active');
+                document.getElementById(btn.dataset.page).classList.add('active');
+            });
+        });
+
+        // ==================== INITIALIZATION ====================
+        
+        function createStarfield() {
+            const starfield = document.getElementById('starfield');
+            for (let i = 0; i < 200; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.width = Math.random() * 3 + 'px';
+                star.style.height = star.style.width;
+                star.style.animationDelay = Math.random() * 3 + 's';
+                starfield.appendChild(star);
+            }
+        }
+
+        window.addEventListener('load', () => {
+            createStarfield();
+            loadPreset('custom');
+            resetSimulation();
+            updateThrottleUI();
+            initStars();
+            lastTime = performance.now();
+            gameLoop();
+        });
+    </script>
+</body>
+</html>
